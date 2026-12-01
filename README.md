@@ -83,6 +83,8 @@ On Windows, use `gradlew.bat` and make sure `JAVA_HOME` points at a JDK 17 insta
 ./gradlew lintDebug
 ```
 
+The full end-to-end test plan (phones, journeys, updates, the release build) is in [docs/TESTING.md](docs/TESTING.md).
+
 ## Project layout
 
 ```
