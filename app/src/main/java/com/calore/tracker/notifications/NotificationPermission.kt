@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,10 +20,14 @@ import com.calore.tracker.R
 /**
  * Asks for permission to post notifications (Android 13+), with a short explanation first, and
  * only when the user switches on something that needs it (M1.6). Returns the function that
- * starts the request; [onResult] gets true when notifications can be shown.
+ * starts the request; [onResult] gets true when notifications can be shown. [text] says what the
+ * notifications are for.
  */
 @Composable
-fun rememberNotificationPermission(onResult: (Boolean) -> Unit): () -> Unit {
+fun rememberNotificationPermission(
+    @StringRes text: Int = R.string.notify_permission_text,
+    onResult: (Boolean) -> Unit,
+): () -> Unit {
     val context = LocalContext.current
     var explaining by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -36,7 +41,7 @@ fun rememberNotificationPermission(onResult: (Boolean) -> Unit): () -> Unit {
                 onResult(false)
             },
             title = { Text(stringResource(R.string.notify_permission_title)) },
-            text = { Text(stringResource(R.string.notify_permission_text)) },
+            text = { Text(stringResource(text)) },
             confirmButton = {
                 TextButton(onClick = {
                     explaining = false

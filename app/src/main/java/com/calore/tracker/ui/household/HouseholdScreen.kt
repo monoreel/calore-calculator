@@ -47,6 +47,7 @@ import com.calore.tracker.data.db.HouseholdDeviceEntity
 import com.calore.tracker.data.household.HouseholdState
 import com.calore.tracker.data.household.SyncProblem
 import com.calore.tracker.domain.household.HouseholdInvite
+import com.calore.tracker.notifications.rememberNotificationPermission
 import com.calore.tracker.ui.AppViewModelProvider
 import com.calore.tracker.ui.components.SectionHeader
 import java.text.DateFormat
@@ -66,6 +67,13 @@ fun HouseholdScreen(
     var creating by rememberSaveable { mutableStateOf(false) }
     var explainHub by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    // The household's name while the notification question is open (blank: hub mode on an existing household).
+    var startingHub by rememberSaveable { mutableStateOf<String?>(null) }
+    // The hub's notification, requests and answers need the permission (M1.6, M11.5, M11.7). Saying no still starts the hub.
+    val askNotifications = rememberNotificationPermission(R.string.household_notify_permission_text) { _ ->
+        startingHub?.let { name -> if (name.isBlank()) viewModel.setHubMode(true) else viewModel.create(name) }
+        startingHub = null
+    }
 
     Scaffold(
         topBar = {
@@ -116,7 +124,8 @@ fun HouseholdScreen(
         HubExplanationDialog(
             onStart = {
                 explainHub = null
-                if (name.isBlank()) viewModel.setHubMode(true) else viewModel.create(name)
+                startingHub = name
+                askNotifications()
             },
             onDismiss = { explainHub = null },
         )
