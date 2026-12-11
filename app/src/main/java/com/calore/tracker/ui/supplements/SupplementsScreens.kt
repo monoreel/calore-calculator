@@ -94,7 +94,7 @@ fun SupplementsScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { onOpen(null) },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                icon = { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.supplement_add)) },
                 text = { Text(stringResource(R.string.supplement_add)) },
             )
         },

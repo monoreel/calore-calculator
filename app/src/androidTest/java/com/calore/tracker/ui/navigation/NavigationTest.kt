@@ -1,7 +1,13 @@
 package com.calore.tracker.ui.navigation
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -42,6 +48,10 @@ class NavigationTest {
             container.appPrefs.setCookingAsked()
         }
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        // On the very first start the app is still setting up for a moment, and the tab labels can be
+        // missing from the semantics tree for the first frames. Wait until every tab can be found.
+        val tabs = listOf(R.string.nav_today, R.string.nav_plan, R.string.nav_kitchen, R.string.nav_shop, R.string.nav_me)
+        compose.waitUntil(10_000) { tabs.all { compose.onAllNodesWithText(text(it)).fetchSemanticsNodes().isNotEmpty() } }
     }
 
     @After
@@ -54,13 +64,16 @@ class NavigationTest {
         compose.onNodeWithText(text(R.string.me_goals)).assertIsDisplayed()
     }
 
+    /** A tab of the bottom bar. The screen's own title can show the same word ("Today"). */
+    private fun tab(id: Int) = compose.onNode(hasText(text(id)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+
     private fun back() {
         compose.onNodeWithContentDescription(text(R.string.back)).performClick()
     }
 
     @Test
     fun todayIsTheStartScreen() {
-        compose.onNodeWithText(text(R.string.nav_today)).assertIsDisplayed()
+        tab(R.string.nav_today).assertIsDisplayed().assertIsSelected()
         compose.onNodeWithText(text(R.string.meal_breakfast)).assertIsDisplayed()
     }
 
@@ -69,10 +82,10 @@ class NavigationTest {
         compose.onNodeWithText(text(R.string.nav_plan)).performClick()
         compose.onNodeWithText(text(R.string.plan_tab_week)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.recipes_title)).performClick()
-        compose.onNodeWithText(text(R.string.recipes_new)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.recipes_new)).performClick()
         compose.onNodeWithText(text(R.string.recipe_new_title)).assertIsDisplayed()
         back()
-        compose.onNodeWithText(text(R.string.recipes_new)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.recipes_new)).assertIsDisplayed()
     }
 
     @Test
@@ -88,18 +101,18 @@ class NavigationTest {
     fun peopleAndPotsAreReachable() {
         openMe()
         compose.onNodeWithText(text(R.string.people_title)).performClick()
-        compose.onNodeWithText(text(R.string.people_add)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.people_add)).assertIsDisplayed()
         back()
-        compose.onNodeWithText(text(R.string.me_settings)).performClick()
-        compose.onNodeWithText(text(R.string.pots_title)).performClick()
-        compose.onNodeWithText(text(R.string.pots_add)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.me_settings)).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.pots_title)).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(text(R.string.pots_add)).assertIsDisplayed()
     }
 
     @Test
     fun shopShowsTheShoppingList() {
         compose.onNodeWithText(text(R.string.nav_shop)).performClick()
         compose.onNodeWithText(text(R.string.shop_title)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.shop_add_item)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.shop_add_item)).assertIsDisplayed()
     }
 
     @Test
@@ -129,14 +142,15 @@ class NavigationTest {
         compose.onNodeWithText(text(R.string.weight_save)).assertIsDisplayed()
         back()
 
-        compose.onNodeWithText(text(R.string.me_settings)).performClick()
+        compose.onNodeWithText(text(R.string.me_settings)).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.settings_hide_numbers)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.backup_title)).performClick()
+        compose.onNodeWithText(text(R.string.backup_title)).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.backup_export_button)).assertIsDisplayed()
         back()
         back()
 
-        compose.onNodeWithText(text(R.string.me_about)).performClick()
+        // About is the last row of Me: on a shorter screen it starts below the bottom bar.
+        compose.onNodeWithText(text(R.string.me_about)).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.about_license_title)).assertIsDisplayed()
     }
 }
