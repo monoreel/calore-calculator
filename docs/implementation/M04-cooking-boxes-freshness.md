@@ -80,7 +80,7 @@ Entry points: Kitchen, the box detail, the Today card (M4.9) and later the widge
 
 ### M4.9 Freshness reminders and Today
 
-- [x] A daily WorkManager job in the morning (flexible window): "2 boxes should be eaten today" (yellow boxes due today, plus red ones). Channel *Freshness*.
+- [x] A daily WorkManager job in the morning (flexible window): "2 boxes should be eaten today" (yellow boxes due today, plus red ones). Channel *Freshness*. *As built (fix):* the job has no WorkManager flex window, because WorkManager adds (period − flex) to the first run, which made the first morning (and 19:00 thaw) reminder come a day late. Android's inexact job timing still lets it batch the job (`ReminderFirstRunTest`).
 - [x] An evening job at about 19:00: thaw reminders for frozen boxes planned for tomorrow.
 - [x] Settings switches for each reminder type.
 - [x] Today shows an **Eat first** card with up to 3 boxes (by eat-by date) and an **Ate it** button.

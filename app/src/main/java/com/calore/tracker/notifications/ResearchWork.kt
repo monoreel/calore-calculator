@@ -28,9 +28,11 @@ import java.util.concurrent.TimeUnit
  * Research jobs (M10.4, M10.5): a weekly one on Monday that builds last week's report, and a
  * one-time one that sends (or deletes) with a network, retrying with exponential backoff.
  * Neither runs unless the user agreed; neither runs when the battery is low.
+ * The weekly job has no WorkManager flex: a flex window would move its first run a week later
+ * (see [WorkManagerReminders]).
  */
 object ResearchWork {
-    private const val WEEKLY = "research-weekly"
+    internal const val WEEKLY = "research-weekly"
     private const val SEND = "research-send"
     private val MONDAY_TIME: LocalTime = LocalTime.of(6, 0)
 
@@ -43,7 +45,7 @@ object ResearchWork {
         val now = ZonedDateTime.now(clock)
         var next = now.with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY)).with(MONDAY_TIME)
         if (!next.isAfter(now)) next = next.plusWeeks(1)
-        val request = PeriodicWorkRequestBuilder<ResearchWeeklyWorker>(7, TimeUnit.DAYS, FLEX_HOURS, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<ResearchWeeklyWorker>(7, TimeUnit.DAYS)
             .setInitialDelay(Duration.between(now, next).toMillis(), TimeUnit.MILLISECONDS)
             .setConstraints(constraints)
             .build()
@@ -64,7 +66,6 @@ object ResearchWork {
         WorkManager.getInstance(context).cancelUniqueWork(WEEKLY)
     }
 
-    private const val FLEX_HOURS = 6L
     private const val BACKOFF_MINUTES = 30L
 }
 
