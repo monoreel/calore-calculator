@@ -46,8 +46,11 @@ object NoReminders : ReminderScheduler {
 }
 
 /**
- * WorkManager jobs. No polling: each job runs once at its time, with a flexible window so Android
- * can batch it with other work (implementation rule 8).
+ * WorkManager jobs. No polling: each job runs once at its time, and Android may run it a little later
+ * to batch it with other work (JobScheduler is not exact; implementation rule 8).
+ *
+ * The repeating jobs have no WorkManager flex: with a flex window WorkManager adds (period − flex) to
+ * the first run, so the first morning reminder came a day late and the first check-in a week late.
  */
 class WorkManagerReminders(private val context: Context, private val clock: Clock) : ReminderScheduler {
 
@@ -67,7 +70,7 @@ class WorkManagerReminders(private val context: Context, private val clock: Cloc
 
     override fun scheduleWeeklyCheckin() {
         val delay = ReminderSchedule.untilNextCheckin(ZonedDateTime.now(clock))
-        val request = PeriodicWorkRequestBuilder<CheckinWorker>(7, TimeUnit.DAYS, CHECKIN_FLEX_HOURS, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<CheckinWorker>(7, TimeUnit.DAYS)
             .setInitialDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
             .build()
         // KEEP: scheduling again at every start must not push the next run back.
@@ -92,19 +95,17 @@ class WorkManagerReminders(private val context: Context, private val clock: Cloc
             return
         }
         val delay = Freshness.until(time, ZonedDateTime.now(clock))
-        val request = PeriodicWorkRequestBuilder<W>(1, TimeUnit.DAYS, DAILY_FLEX_MINUTES, TimeUnit.MINUTES)
+        val request = PeriodicWorkRequestBuilder<W>(1, TimeUnit.DAYS)
             .setInitialDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
             .build()
         workManager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.KEEP, request)
     }
 
-    private companion object {
+    internal companion object {
         const val FRESHNESS_WORK = "freshness_morning"
         const val THAW_WORK = "thaw_evening"
-        const val DAILY_FLEX_MINUTES = 45L
         const val COOLING_WORK = "cooling_reminder"
         const val CHECKIN_WORK = "weekly_checkin"
-        const val CHECKIN_FLEX_HOURS = 3L
         const val MEASURE_WORK = "measure_reminder"
     }
 }

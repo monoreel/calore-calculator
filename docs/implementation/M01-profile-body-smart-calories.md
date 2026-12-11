@@ -73,7 +73,7 @@
 ### M1.7 Smart maintenance and the weekly check-in
 
 - [x] Domain: A7 (and A8 meal targets).
-- [x] WorkManager: a weekly job on Monday morning (flexible window) creates the check-in and notifies "Your weekly check-in is ready" (if reminders are on).
+- [x] WorkManager: a weekly job on Monday morning (flexible window) creates the check-in and notifies "Your weekly check-in is ready" (if reminders are on). *As built (fix):* the job has no WorkManager flex window, because WorkManager adds (period − flex) to the first run, which made the first check-in come a week late. Android's inexact job timing still lets it batch the job (`ReminderFirstRunTest`).
 - [x] Check-in screen: trend change, average intake, counted days, estimated maintenance, the proposed target, and the buttons **Use it** / **Keep my target**. Before there is enough data, it says how many more days are needed.
 - [x] History of past check-ins (Me → Body).
 
