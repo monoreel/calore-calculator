@@ -47,6 +47,26 @@ class OpenFoodFactsParserTest {
     }
 
     @Test
+    fun brandTagsLoseTheirLanguagePrefix() {
+        // Since late 2026 the search service sends brands as tags: "xx:Milko" ("xx" = no language).
+        val body = """
+            {"hits": [
+              {"code": "85936126", "product_name": "Tvaroh polotučný", "brands": ["xx:Milko"],
+               "nutriments": {"energy-kcal_100g": 90}},
+              {"code": "5051007127226", "product_name": "Tvaroh", "brands": ["xx:tesco", "en:Tesco Finest"],
+               "nutriments": {"energy-kcal_100g": 100}},
+              {"code": "8594003963391", "product_name": "Tvaroh", "brands": ["Billa"],
+               "nutriments": {"energy-kcal_100g": 95}}
+            ]}
+        """.trimIndent()
+        val foods = OpenFoodFactsParser.parseSearch(body)!!
+
+        assertEquals("Milko", foods.first { it.barcode == "85936126" }.brand)
+        assertEquals("tesco", foods.first { it.barcode == "5051007127226" }.brand)
+        assertEquals("Billa", foods.first { it.barcode == "8594003963391" }.brand)
+    }
+
+    @Test
     fun productsWithoutCaloriesAreSkipped() {
         val foods = parse("search_nutella.json")
 
