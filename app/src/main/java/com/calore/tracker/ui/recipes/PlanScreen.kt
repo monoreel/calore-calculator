@@ -101,19 +101,26 @@ fun PlanScreen(
 private fun RecipeList(viewModel: RecipeListViewModel, onOpenRecipe: (id: String) -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val filters = state.filters
+    // The field keeps its own text and the list follows it. The list takes a moment to build from about
+    // 1,000 recipes, and a field that waited for it lost letters while the user typed.
+    var query by rememberSaveable { mutableStateOf(filters.query) }
+    fun search(text: String) {
+        query = text
+        viewModel.onQueryChange(text)
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 96.dp),
     ) {
         item(key = "search") {
             OutlinedTextField(
-                value = filters.query,
-                onValueChange = viewModel::onQueryChange,
+                value = query,
+                onValueChange = ::search,
                 placeholder = { Text(stringResource(R.string.recipes_search_hint)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
-                    if (filters.query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onQueryChange("") }) {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { search("") }) {
                             Icon(Icons.Filled.Clear, stringResource(R.string.clear_search))
                         }
                     }
