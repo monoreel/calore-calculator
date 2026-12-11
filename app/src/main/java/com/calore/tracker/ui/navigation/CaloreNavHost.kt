@@ -386,7 +386,12 @@ private fun NavGraphBuilder.kitchenRoutes(navController: NavHostController) {
     ) {
         CookScreen(
             onBack = { navController.popBackStack() },
-            onDone = { navController.navigateToTopLevel(Routes.KITCHEN) },
+            onDone = {
+                // The boxes are filled: the cook leaves the back stack first. Otherwise the tab it was started
+                // from keeps it, shows it again, and "Fill the boxes" makes every box a second time.
+                navController.popBackStack()
+                navController.navigateToTopLevel(Routes.KITCHEN)
+            },
             onOpenCookMode = { ids -> navController.navigate(Routes.cookMode(ids)) },
         )
     }
