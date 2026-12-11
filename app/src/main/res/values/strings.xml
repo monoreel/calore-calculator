@@ -1243,6 +1243,7 @@ This is an estimate. It can be off by a few percent, but it is good for followin
     <string name="household_notify_approved_text">The hub confirmed this phone. It now shares with “%1$s”.</string>
     <string name="household_notify_hub_now_title">This phone is the hub now</string>
     <string name="household_notify_hub_now_text">Open Household to turn on hub mode, so others can sync when Calore is closed.</string>
+    <string name="household_notify_permission_text">Calore needs permission to tell you about the household: new requests and answers, when the hub confirms this phone, and while hub mode is on. It sends nothing else.</string>
     <string name="household_notify_taken_title">Someone took it first</string>
     <string name="household_notify_taken_text">%1$s had already taken a box you took. Check the box in Kitchen.</string>
     <string name="hub_explain_title">Your phone will be the household hub.</string>

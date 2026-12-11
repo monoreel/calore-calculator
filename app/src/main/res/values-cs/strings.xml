@@ -1292,6 +1292,7 @@ Jde o odhad. Může se lišit o několik procent, ale dobře poslouží ke sledo
     <string name="household_notify_approved_text">Centrála tento telefon potvrdila. Teď sdílí s domácností „%1$s“.</string>
     <string name="household_notify_hub_now_title">Tento telefon je teď centrála</string>
     <string name="household_notify_hub_now_text">Otevřete Domácnost a zapněte režim centrály, ať se ostatní můžou synchronizovat, i když je Calore zavřené.</string>
+    <string name="household_notify_permission_text">Calore potřebuje oprávnění, aby vám mohla dát vědět o domácnosti: nové žádosti a odpovědi, potvrzení tohoto telefonu centrálou a zapnutý režim centrály. Nic jiného neposílá.</string>
     <string name="household_notify_taken_title">Někdo byl rychlejší</string>
     <string name="household_notify_taken_text">%1$s už si vzal(a) krabičku, kterou jste si vzali vy. Podívejte se na ni v Kuchyni.</string>
     <string name="hub_explain_title">Váš telefon bude centrálou domácnosti.</string>
