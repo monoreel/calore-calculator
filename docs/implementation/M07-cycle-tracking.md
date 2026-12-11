@@ -43,7 +43,7 @@
 
 ### M7.6 Privacy
 
-- [x] App lock with `BiometricPrompt` (with the device PIN as a fallback): "Lock the cycle section" or "Lock the whole app". *As built:* `androidx.biometric` 1.1.0 (the latest stable); fingerprint, face, or the phone's PIN, pattern or password. It locks again whenever the app leaves the screen. A lock can only be chosen when the phone has a screen lock.
+- [x] App lock with `BiometricPrompt` (with the device PIN as a fallback): "Lock the cycle section" or "Lock the whole app". *As built:* `androidx.biometric` 1.4.0 (1.1.0 until December 2026: it brought an old `androidx.fragment` 1.2.5 whose `FragmentActivity` refused the request codes of every permission request and file picker, so the app crashed; `ActivityResultRequestCodeTest` checks it); fingerprint, face, or the phone's PIN, pattern or password. It locks again whenever the app leaves the screen. A lock can only be chosen when the phone has a screen lock.
 - [x] Cycle tables are never part of household sync (M11), checked by a test. *As built:* `SyncScope` and `SyncScopeTest`; M11 must sync only `SyncScope.SHARED`.
 - [x] **Delete all cycle data** with a confirmation. *As built:* deletes every period, day and note and the health settings (contraception, pregnancy, breastfeeding, menopause, usual lengths); whether tracking is on and the lock stay.
 - [x] The backup file includes cycle data (it is the user's own), with the health-data warning. *As built:* backup format 8; the export already says "This file contains your health data".
