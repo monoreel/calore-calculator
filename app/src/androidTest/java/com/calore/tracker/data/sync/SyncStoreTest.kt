@@ -178,7 +178,8 @@ class SyncStoreTest {
 
         b.apply("B", a.opsFor(emptyMap()))
         assertEquals("Granola", phoneB.text("SELECT name FROM foods WHERE uuid = 'f1'"))
-        assertEquals("460.0", phoneB.text("SELECT kcalPer100g FROM foods WHERE uuid = 'f1'"))
+        // SQLite's own text of the value: Android's Cursor.getString() would print the REAL 460.0 as "460".
+        assertEquals("460.0", phoneB.text("SELECT CAST(kcalPer100g AS TEXT) FROM foods WHERE uuid = 'f1'"))
         assertEquals("0", phoneB.text("SELECT lastUsedAt FROM foods WHERE uuid = 'f1'"))
     }
 

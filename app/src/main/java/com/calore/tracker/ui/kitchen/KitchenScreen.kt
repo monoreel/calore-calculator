@@ -141,7 +141,7 @@ fun KitchenScreen(
             if (showPantry) {
                 ExtendedFloatingActionButton(
                     onClick = { addingToPantry = true },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.pantry_add)) },
                     text = { Text(stringResource(R.string.pantry_add)) },
                 )
             }

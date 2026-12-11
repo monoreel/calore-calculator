@@ -84,7 +84,7 @@ fun PlanScreen(
             if (showRecipes) {
                 ExtendedFloatingActionButton(
                     onClick = onNewRecipe,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.recipes_new)) },
                     text = { Text(stringResource(R.string.recipes_new)) },
                 )
             }

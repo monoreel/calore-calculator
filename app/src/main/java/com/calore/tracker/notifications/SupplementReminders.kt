@@ -35,7 +35,10 @@ class SupplementReminders(private val context: Context, private val supplements:
     suspend fun reschedule(supplementId: String) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
         val supplement = supplements.supplement(supplementId)
-        manager.cancel(alarmIntent(context, supplementId, 0L))
+        // Cancel the alarm and its PendingIntent too, so nothing of an old reminder stays in the system.
+        val old = alarmIntent(context, supplementId, 0L)
+        manager.cancel(old)
+        old.cancel()
         if (supplement == null || !supplement.remindersOn || !supplement.active) return
         val next = SupplementSchedule.nextDose(supplement, clock.millis(), clock.zone) ?: return
         manager.setWindow(AlarmManager.RTC_WAKEUP, next.scheduledAt, WINDOW_MS, alarmIntent(context, supplementId, next.scheduledAt))

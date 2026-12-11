@@ -1,6 +1,9 @@
 package com.calore.tracker.ui.setup
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -92,7 +95,8 @@ class SetupFlowTest {
             members,
         )
         var done = false
-        var showToday = false
+        // A Compose state, so finishing the setup really switches the screen to Today.
+        var showToday by mutableStateOf(false)
         compose.setContent {
             CaloreTheme(dynamicColor = false) {
                 if (!showToday) {

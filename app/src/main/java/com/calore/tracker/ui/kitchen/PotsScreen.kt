@@ -82,7 +82,7 @@ fun PotsScreen(onBack: () -> Unit, viewModel: PotsViewModel = viewModel(factory 
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { adding = true },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                icon = { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.pots_add)) },
                 text = { Text(stringResource(R.string.pots_add)) },
             )
         },

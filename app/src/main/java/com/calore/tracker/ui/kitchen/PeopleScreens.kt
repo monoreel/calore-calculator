@@ -181,7 +181,7 @@ fun PeopleScreen(onBack: () -> Unit, onOpen: (id: String?) -> Unit, viewModel: P
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { onOpen(null) }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.people_add)) })
+            ExtendedFloatingActionButton(onClick = { onOpen(null) }, icon = { Icon(Icons.Filled.Add, stringResource(R.string.people_add)) }, text = { Text(stringResource(R.string.people_add)) })
         },
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {

@@ -243,9 +243,8 @@ class PlanWeekViewModel(
         val key = state.value.swapping ?: return
         state.update { s ->
             val slots = s.slots.map { if (it.key == key) it.copy(recipeId = choice.recipeId) else it }
-            s.copy(slots = slots, planned = s.planned + key, locked = s.locked + key, reasons = s.reasons + (key to choice.reasons), swapping = null, alternatives = emptyList())
+            withEstimates(s.copy(slots = slots, planned = s.planned + key, locked = s.locked + key, reasons = s.reasons + (key to choice.reasons), swapping = null, alternatives = emptyList()))
         }
-        refreshEstimates()
     }
 
     /** **Accept**: saves the plan, its cooks and the shopping list. */
@@ -326,37 +325,37 @@ class PlanWeekViewModel(
         input = plannerInput
         val result = withContext(compute) { Planner.plan(plannerInput, runSeed, previous) }
         val reasons = result.choices.flatMap { c -> c.slots.map { it to c.reasons } }.toMap()
+        // The proposal and its cooks are published together: a proposal without its cooks must never
+        // show, because Accept saves the cooks of the state it sees.
         state.update {
-            it.copy(
-                phase = PlanWeekPhase.PROPOSAL,
-                people = b.people,
-                cookingDays = CookingSessions.days(me.cookSessionsPerWeek, me.cookDays),
-                prepped = me.preppedMeals,
-                missing = PlannerPrefs.missing(me),
-                slots = result.slots,
-                planned = result.newKeys,
-                unplanned = result.unplanned,
-                reasons = reasons,
-                locked = it.locked.filter { k -> k in lockedKeys }.toSet(),
+            withEstimates(
+                it.copy(
+                    phase = PlanWeekPhase.PROPOSAL,
+                    people = b.people,
+                    cookingDays = CookingSessions.days(me.cookSessionsPerWeek, me.cookDays),
+                    prepped = me.preppedMeals,
+                    missing = PlannerPrefs.missing(me),
+                    slots = result.slots,
+                    planned = result.newKeys,
+                    unplanned = result.unplanned,
+                    reasons = reasons,
+                    locked = it.locked.filter { k -> k in lockedKeys }.toSet(),
+                ),
             )
         }
-        refreshEstimates()
     }
 
-    /** Steps 4 and 5 for what is shown: the cooks, the active minutes and the shopping estimate. */
-    private fun refreshEstimates() {
-        val b = base ?: return
-        val current = input ?: return
-        val s = state.value
+    /** Steps 4 and 5 for what is shown: [s] with its cooks, the active minutes and the shopping estimate. */
+    private fun withEstimates(s: PlanWeekUiState): PlanWeekUiState {
+        val b = base ?: return s
+        val current = input ?: return s
         val cooks = PlanEstimates.cooks(current, s.slots, s.today, b.cooked)
         val byId = b.recipes.associateBy { it.id }
         val lines = Shopping.lines(PlanEstimates.needs(cooks, byId), b.pantry, b.products, b.stores)
-        state.update {
-            it.copy(
-                cooks = cooks,
-                minutes = PlanEstimates.sessionMinutes(cooks, byId),
-                estimate = PlanEstimates.cost(lines, b.prices),
-            )
-        }
+        return s.copy(
+            cooks = cooks,
+            minutes = PlanEstimates.sessionMinutes(cooks, byId),
+            estimate = PlanEstimates.cost(lines, b.prices),
+        )
     }
 }

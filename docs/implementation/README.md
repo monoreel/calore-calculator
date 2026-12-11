@@ -150,3 +150,5 @@ Update this table when a milestone starts or ends.
 | M11 Household over home Wi-Fi | Built; in debug builds only until the hub's battery use and discovery are measured on real phones (M11.0) |
 
 The owner ran the instrumented tests and checked the app on a phone for M0–M4 on 7 November 2026: no problems found.
+
+On 11 December 2026 all 110 instrumented tests (M0–M11) ran for the first time, on the owner's Galaxy S21 Ultra (Android 15) and on an Android 15 emulator. 10 failed at first. Real bugs fixed: the six "add" buttons had no label for screen readers, a new week plan could show (and Accept could save) a moment without its cooks, and switching a supplement's reminders off left its alarm's PendingIntent behind. The other failures were mistakes in the tests. After the fixes all 110 pass on the emulator.
