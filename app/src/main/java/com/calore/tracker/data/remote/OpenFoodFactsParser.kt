@@ -42,6 +42,8 @@ object OpenFoodFactsParser {
     private const val MAX_MICRO_G_PER_100G = 10.0
     private const val MAX_STORES = 10
     private val SERVING_GRAMS = Regex("""(\d+(?:[.,]\d+)?)\s*g\b""", RegexOption.IGNORE_CASE)
+    /** "xx:" or "en:" in front of a brand tag. */
+    private val LANGUAGE_PREFIX = Regex("""^[a-z]{2}:""")
     private val PACK_QUANTITY = Regex("""(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|l)\b""", RegexOption.IGNORE_CASE)
 
     /** `categories_tags` to shop sections, most specific first (best effort, M2.3). */
@@ -198,12 +200,17 @@ object OpenFoodFactsParser {
 
     private const val MAX_PACK_GRAMS = 25_000.0
 
-    /** OFF returns brands as a list in search results and a comma-separated string elsewhere. */
+    /**
+     * OFF returns brands as a list in search results and a comma-separated string elsewhere. The search
+     * service sends them as tags with a language prefix ("xx:Milko", "xx" = no language): the prefix is dropped.
+     */
     private fun JsonObject.brand(): String? = when (val brands = this["brands"]) {
-        is JsonArray -> brands.firstNotNullOfOrNull { (it as? JsonPrimitive)?.textOrNull() }
-        is JsonPrimitive -> brands.textOrNull()?.split(',')?.firstNotNullOfOrNull { it.trim().ifEmpty { null } }
+        is JsonArray -> brands.firstNotNullOfOrNull { (it as? JsonPrimitive)?.textOrNull()?.withoutLanguagePrefix() }
+        is JsonPrimitive -> brands.textOrNull()?.split(',')?.firstNotNullOfOrNull { it.withoutLanguagePrefix() }
         else -> null
     }
+
+    private fun String.withoutLanguagePrefix(): String? = trim().replaceFirst(LANGUAGE_PREFIX, "").trim().ifEmpty { null }
 
     private fun JsonObject.servingGrams(): Double? {
         val unit = text("serving_quantity_unit")
