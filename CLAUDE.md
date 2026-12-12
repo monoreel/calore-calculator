@@ -71,7 +71,7 @@ Last updated: 11 December 2026.
   manual dependency injection in `AppContainer.kt`. Czech and English. No account, no paid servers.
 - **Version:** 0.14.0 (versionCode 14). Milestones M0 to M11 are built; see the status table in
   [docs/implementation/README.md](docs/implementation/README.md).
-- **Versions to know:** database version 12, backup format 11.
+- **Versions to know:** database version 13, backup format 11.
 - **Switched off:** research (M10) is built but hidden until the owner gives a server address.
   The household over home Wi-Fi (M11) shows only in debug builds until it is tested on real phones (M11.0).
 - **Bundled data:** about 1,000 recipes (`assets/recipes/starter-cz.json`, exactly 30, and `assets/recipes/pack-cz.json`)

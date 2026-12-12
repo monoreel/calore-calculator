@@ -204,6 +204,8 @@ class AppContainer(context: Context) {
         householdRepository,
         database.householdDao(),
         HouseholdRequestNotifier(context, database.householdDao(), database.memberDao(), ::householdItemName),
+        appPrefs,
+        cookingRepository::boxCode,
     )
     val householdSync = HouseholdSync(householdRepository, HouseholdNetwork(context), applicationScope, clock, householdNotifier)
 

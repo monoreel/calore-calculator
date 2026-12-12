@@ -8,7 +8,6 @@ import com.calore.tracker.data.db.CaloreDatabase
 import com.calore.tracker.domain.newId
 import com.calore.tracker.domain.sync.ApplyResult
 import com.calore.tracker.domain.sync.Hlc
-import com.calore.tracker.domain.sync.HlcClock
 import com.calore.tracker.domain.sync.SyncEngine
 import com.calore.tracker.domain.sync.SyncOp
 import com.calore.tracker.domain.sync.SyncTarget
@@ -40,7 +39,6 @@ data class ApplyOutcome(val applied: Int, val parked: Int, val conflicts: List<T
 class SyncStore(private val database: CaloreDatabase, private val clock: Clock) {
 
     private val db: SupportSQLiteDatabase get() = database.openHelper.writableDatabase
-    private var hlc: HlcClock? = null
 
     private suspend fun <T> transaction(block: SupportSQLiteDatabase.() -> T): T = withContext(Dispatchers.IO) {
         database.runInTransaction<T> { db.block() }
@@ -64,11 +62,6 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
     /** 0: not in a household (nothing recorded), 1: record local changes. */
     suspend fun setRecording(on: Boolean) = transaction { execSQL("UPDATE sync_state SET mode = ? WHERE id = 1", arrayOf(if (on) 1 else 0)) }
 
-    private fun clockFor(deviceId: String): HlcClock = hlc?.takeIf { it.last.deviceId == deviceId } ?: run {
-        val latest = db.query("SELECT MAX(hlc) FROM sync_ops").use { c -> if (c.moveToFirst() && !c.isNull(0)) Hlc.parse(c.getString(0)) else null }
-        HlcClock(deviceId, clock::millis, latest?.copy(deviceId = deviceId)).also { hlc = it }
-    }
-
     /**
      * What this phone has, so it goes to the household (creating or joining one). Bundled rows nobody
      * changed stay out ([SyncTriggers.snapshotParts]); the rest becomes ops with the oldest clock
@@ -78,41 +71,59 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
         for (spec in SyncTriggers.SPECS) SyncTriggers.snapshotSql(spec).forEach(::execSQL)
     }
 
-    /** The `SyncWriter`: recorded changes become ops with this device's next seq and a new clock. Returns how many. */
+    /** A recorded change ([SyncChangeEntity][com.calore.tracker.data.db.SyncChangeEntity]). */
+    private class Change(val id: Long, val column: String, val madeAt: Long, val seen: Hlc?)
+
+    /** Changed columns of one row, made at one time, waiting for their clock. */
+    private class Changed(val table: String, val rowId: String, val values: Map<String, String?>, val madeAt: Long, val seen: Hlc?, val order: Long)
+
+    /**
+     * The `SyncWriter`: recorded changes become ops with this device's next seq. Each op's clock comes
+     * from when its change was made ([Hlc.forChange]), not from now (HH-5). Returns how many.
+     */
     suspend fun flush(deviceId: String): Int = transaction {
-        val changes = query("SELECT id, tableName, rowId, `column` FROM sync_changes ORDER BY id").use { c ->
-            buildList { while (c.moveToNext()) add(Triple(c.getLong(0), c.getString(1) to c.getString(2), c.getString(3))) }
+        val changes = query("SELECT id, tableName, rowId, `column`, madeAt, clock FROM sync_changes ORDER BY id").use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val seen = if (c.isNull(5)) null else Hlc.parse(c.getString(5))
+                    add((c.getString(1) to c.getString(2)) to Change(c.getLong(0), c.getString(3), c.getLong(4), seen))
+                }
+            }
         }
         if (changes.isEmpty()) return@transaction 0
-        val clockNow = clockFor(deviceId)
         val old = Hlc.snapshot(deviceId)
         var seq = query("SELECT COALESCE(MAX(seq), 0) FROM sync_ops WHERE deviceId = ?", arrayOf(deviceId)).use { it.moveToFirst(); it.getLong(0) }
         var made = 0
+        var newest: Hlc? = null
         val sent = HashSet<String>()
         fun emit(table: String, rowId: String, values: Map<String, String?>, hlc: Hlc) {
             val op = SyncOp(newId(), deviceId, ++seq, hlc, table, rowId, values)
             insertOp(this, op, applied = true)
             values.keys.forEach { setFieldClock(this, table, rowId, it, op.hlc) }
+            if (newest.let { it == null || hlc > it }) newest = hlc
             made++
         }
+        val waiting = ArrayList<Changed>()
         val foods = SyncTriggers.spec("foods")!!
         fun everSynced(table: String, rowId: String) =
             query("SELECT 1 FROM sync_field_clock WHERE tableName = ? AND rowId = ? LIMIT 1", arrayOf(table, rowId)).use { it.moveToFirst() }
-        for ((key, group) in changes.groupBy({ it.second }, { it.third })) {
+        for ((key, group) in changes.groupBy({ it.first }, { it.second })) {
             val (table, rowId) = key
             val spec = SyncTriggers.spec(table) ?: continue
             if (table == "foods" && !everSynced(table, rowId) && !foodInUse(this, rowId)) continue
             val row = readRow(this, spec, rowId)
-            val (marked, real) = group.partition { it.startsWith(SyncTriggers.SNAPSHOT) }
+            val (marked, real) = group.partition { it.column.startsWith(SyncTriggers.SNAPSHOT) }
+            val realColumns = real.map { it.column }
+            val whole = real.filter { it.column == SyncTriggers.ALL || it.column == SyncTriggers.DELETED }
             val changed: Map<String, String?> = when {
                 real.isEmpty() -> emptyMap()
-                row == null && SyncTriggers.DELETED in real -> mapOf(SyncTriggers.DELETED to "true")
+                row == null && SyncTriggers.DELETED in realColumns -> mapOf(SyncTriggers.DELETED to "true")
                 row == null -> emptyMap()
-                SyncTriggers.ALL in real || SyncTriggers.DELETED in real -> row
-                else -> real.filter { it in row }.associateWith { row[it] }
+                whole.isNotEmpty() -> row
+                else -> realColumns.filter { it in row }.associateWith { row[it] }
             }
             // What this phone had when it made or joined the household: only what no change here covers.
-            val had = marked.map { it.removePrefix(SyncTriggers.SNAPSHOT) }
+            val had = marked.map { it.column.removePrefix(SyncTriggers.SNAPSHOT) }
             val kept: Map<String, String?> = when {
                 row == null || (table == "foods" && rowId in sent) -> emptyMap()
                 SyncTriggers.ALL in had -> row
@@ -128,11 +139,24 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
                 }
             }
             if (kept.isNotEmpty()) emit(table, rowId, kept, old)
-            if (changed.isNotEmpty()) emit(table, rowId, changed, clockNow.tick())
+            // Each changed column has the time of its last change; columns changed together go in one op.
+            fun changesOf(column: String) = real.filter { it.column == column } + whole
+            changed.keys.groupBy { column -> changesOf(column).maxOf { it.madeAt } }.forEach { (madeAt, columns) ->
+                val those = columns.flatMap(::changesOf)
+                waiting += Changed(table, rowId, columns.associateWith { changed[it] }, madeAt, those.mapNotNull { it.seen }.maxOrNull(), those.minOf { it.id })
+            }
             if (table == "foods") sent += rowId
         }
-        execSQL("DELETE FROM sync_changes WHERE id <= ?", arrayOf(changes.last().first))
+        // In the order they were made, each later than the one before.
+        var last: Hlc? = null
+        for (change in waiting.sortedWith(compareBy({ it.madeAt }, { it.order }))) {
+            val hlc = Hlc.forChange(deviceId, change.madeAt, listOfNotNull(change.seen, last).maxOrNull())
+            emit(change.table, change.rowId, change.values, hlc)
+            last = hlc
+        }
+        execSQL("DELETE FROM sync_changes WHERE id <= ?", arrayOf(changes.last().second.id))
         if (made > 0) setMaxSeen(this, deviceId, seq)
+        newest?.let { noteClock(this, it) }
         made
     }
 
@@ -143,7 +167,6 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
     /** Applies incoming ops (A22) in clock order; ops whose row isn't here yet wait and are tried again. */
     suspend fun apply(myDeviceId: String, ops: List<SyncOp>): ApplyOutcome = transaction {
         execSQL("UPDATE sync_state SET mode = 2 WHERE id = 1")
-        val clockNow = clockFor(myDeviceId)
         val conflicts = ArrayList<TakeConflict>()
         val rows = ArrayList<AppliedRow>()
         var applied = 0
@@ -152,7 +175,6 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
                 if (SyncTriggers.spec(op.table) == null) continue
                 val known = query("SELECT applied FROM sync_ops WHERE opId = ?", arrayOf(op.opId)).use { if (it.moveToFirst()) it.getInt(0) == 1 else null }
                 if (known == true) continue
-                clockNow.receive(op.hlc)
                 val result = tryApply(this, op, myDeviceId)
                 if (known == null) insertOp(this, op, applied = result != null) else if (result != null) markApplied(this, op.opId)
                 advanceSeen(this, op.deviceId)
@@ -178,6 +200,8 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
         } finally {
             execSQL("UPDATE sync_state SET mode = 1 WHERE id = 1")
         }
+        // Clocks seen here: this phone's next changes get later ones (A22).
+        ops.maxOfOrNull { it.hlc }?.let { noteClock(this, it) }
         ApplyOutcome(applied, parkedOps(this).size, conflicts, rows)
     }
 
@@ -223,8 +247,7 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
     /** Leaving the household: the bookkeeping goes; the data stays as it is. */
     suspend fun reset() = transaction {
         listOf("sync_ops", "sync_field_clock", "sync_peers", "sync_changes").forEach { execSQL("DELETE FROM $it") }
-        execSQL("UPDATE sync_state SET mode = 0 WHERE id = 1")
-        hlc = null
+        execSQL("UPDATE sync_state SET mode = 0, clock = NULL WHERE id = 1")
     }
 
     // --- Helpers (inside a transaction) ---
@@ -324,6 +347,10 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
 
     private fun setFieldClock(db: SupportSQLiteDatabase, table: String, rowId: String, column: String, h: Hlc) =
         db.execSQL("INSERT OR REPLACE INTO sync_field_clock (tableName, rowId, `column`, hlc) VALUES (?, ?, ?, ?)", arrayOf(table, rowId, column, h.encode()))
+
+    /** `sync_state.clock`: the newest clock this phone has made or seen (the encoding sorts like the clock). */
+    private fun noteClock(db: SupportSQLiteDatabase, h: Hlc) =
+        db.execSQL("UPDATE sync_state SET clock = ? WHERE id = 1 AND (clock IS NULL OR clock < ?)", arrayOf(h.encode(), h.encode()))
 
     private fun setMaxSeen(db: SupportSQLiteDatabase, deviceId: String, seq: Long) =
         db.execSQL("INSERT OR REPLACE INTO sync_peers (deviceId, maxSeqSeen) VALUES (?, ?)", arrayOf<Any>(deviceId, seq))

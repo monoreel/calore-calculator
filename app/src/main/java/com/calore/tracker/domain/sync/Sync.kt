@@ -16,6 +16,14 @@ data class Hlc(val wallMillis: Long, val counter: Int, val deviceId: String) : C
          */
         fun snapshot(deviceId: String): Hlc = Hlc(0, 0, deviceId)
 
+        /**
+         * The clock of a change made on this phone at [madeAt] (its own time), when the newest clock
+         * it had made or seen was [seen] (A22, HH-5). It is the time of the change, not the time it is
+         * sent, so a change made offline doesn't win over a later one; and it is later than [seen],
+         * so a change made after seeing another one wins even when this phone's time is behind.
+         */
+        fun forChange(deviceId: String, madeAt: Long, seen: Hlc?): Hlc = HlcClock(deviceId, { madeAt }, seen?.copy(deviceId = deviceId)).tick()
+
         fun parse(text: String): Hlc? {
             val parts = text.split('-', limit = 3)
             if (parts.size != 3 || parts[0].length != 13 || parts[1].length != 5) return null

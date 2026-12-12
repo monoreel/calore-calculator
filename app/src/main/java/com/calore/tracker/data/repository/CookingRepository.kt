@@ -194,9 +194,16 @@ class CookingRepository(
      */
     suspend fun eat(view: BoxView, share: Double?, meal: MealType, date: LocalDate, ownerIsMe: Boolean): EatenBox {
         val box = view.box
+        val (updated, entry) = eating(view, share, meal, date, if (ownerIsMe) null else box.ownerMemberId)
+        val entryId = cookingDao.eatBox(updated.toEntity(), entry, clock.millis())
+        activity.log(ActivityType.TOOK, "boxes", box.id, "${box.code} · ${view.name}")
+        return EatenBox(previous = box, diaryEntryId = entryId, meal = meal)
+    }
+
+    /** The box after eating [share] of it (all that is left when null), and the diary entry for [memberId]. */
+    private fun eating(view: BoxView, share: Double?, meal: MealType, date: LocalDate, memberId: String?) = view.box.let { box ->
         val (eaten, left, state) = BoxEating.eat(box, share)
-        val updated = box.copy(remainingFraction = left, state = state, updatedAt = clock.millis())
-        val entry = DiaryEntry(
+        box.copy(remainingFraction = left, state = state, updatedAt = clock.millis()) to DiaryEntry(
             id = 0,
             date = date,
             meal = meal,
@@ -206,13 +213,29 @@ class CookingRepository(
             nutrients = view.fullNutrients.scaledBy(eaten),
             loggedAt = clock.millis(),
             uuid = newId(),
-            memberId = if (ownerIsMe) null else box.ownerMemberId,
+            memberId = memberId,
             entryType = EntryType.BOX,
         ).toEntity().copy(boxId = box.id)
-        val entryId = cookingDao.eatBox(updated.toEntity(), entry, clock.millis())
-        activity.log(ActivityType.TOOK, "boxes", box.id, "${box.code} · ${view.name}")
-        return EatenBox(previous = box, diaryEntryId = entryId, meal = meal)
     }
+
+    /**
+     * A22: someone else had taken box [takenBoxId] first, and the user says they ate [instead]. The
+     * diary entry for the taken box moves to [instead] (same day, meal, person and share of the box)
+     * and that box counts as eaten. False when this phone has no diary entry for the taken box.
+     */
+    suspend fun ateInstead(takenBoxId: String, instead: BoxView): Boolean {
+        val old = cookingDao.latestEntryFor(takenBoxId) ?: return false
+        val oldDomain = old.toDomain() ?: return false
+        val takenGrams = cookingDao.parts(takenBoxId).sumOf { it.grams }
+        val share = BoxEating.shareForGrams(old.grams, takenGrams).takeIf { it > 0.0 && it < 1.0 }
+        val (updated, entry) = eating(instead, share, oldDomain.meal, oldDomain.date, old.memberId)
+        cookingDao.eatInstead(old.id, updated.toEntity(), entry, clock.millis())
+        activity.log(ActivityType.TOOK, "boxes", instead.box.id, "${instead.box.code} · ${instead.name}")
+        return true
+    }
+
+    /** A box's code, also of a box already eaten (A22 messages). */
+    suspend fun boxCode(id: String): String? = cookingDao.box(id)?.code
 
     /** Undo of [eat]: the diary entry goes, the box comes back as it was. */
     suspend fun undoEat(eaten: EatenBox) = cookingDao.undoEat(eaten.previous.toEntity(), eaten.diaryEntryId, clock.millis())

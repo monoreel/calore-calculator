@@ -6,6 +6,8 @@ import com.calore.tracker.data.db.HouseholdDao
 import com.calore.tracker.data.household.HouseholdEvents
 import com.calore.tracker.data.household.HouseholdRepository
 import com.calore.tracker.data.household.HouseholdState
+import com.calore.tracker.data.prefs.AppPrefs
+import com.calore.tracker.data.prefs.TakenFirst
 import com.calore.tracker.data.sync.ApplyOutcome
 import com.calore.tracker.notifications.CaloreChannel
 import com.calore.tracker.notifications.Notifications
@@ -17,6 +19,9 @@ class HouseholdNotifier(
     private val household: HouseholdRepository,
     private val dao: HouseholdDao,
     private val requests: RequestNotifier,
+    private val appPrefs: AppPrefs,
+    /** A box's code, also of a box already eaten. */
+    private val boxCode: suspend (String) -> String?,
 ) : HouseholdEvents {
 
     override suspend fun onReceived(outcome: ApplyOutcome) {
@@ -48,12 +53,15 @@ class HouseholdNotifier(
                 context.getString(R.string.household_notify_approved_text, state.household.name),
             )
         }
+        // A22: this phone took a box someone else had taken first. The question stays on the
+        // household screen until answered, also without notifications.
+        appPrefs.addTakenFirst(outcome.conflicts.map { TakenFirst(it.boxId, it.earlierDevice) })
         for (conflict in outcome.conflicts) {
-            val device = dao.device(conflict.earlierDevice)
+            val name = dao.device(conflict.earlierDevice)?.memberName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.household_someone)
             post(
                 Notifications.ID_HOUSEHOLD_TAKEN,
                 context.getString(R.string.household_notify_taken_title),
-                context.getString(R.string.household_notify_taken_text, device?.memberName ?: "?"),
+                context.getString(R.string.household_notify_taken_text, name, boxCode(conflict.boxId) ?: "?"),
             )
         }
         requests.onReceived(outcome, state)

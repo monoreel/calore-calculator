@@ -16,7 +16,7 @@ data class SyncTableSpec(
 
 /**
  * M11.3 change capture: SQLite triggers on every shared table record which columns a local write
- * changed, in the same transaction as the write. They record only while the phone is in a
+ * changed, in the same transaction as the write, with the time of the change (HH-5). They record only while the phone is in a
  * household and not while incoming ops are applied (`sync_state.mode` = 1). Private tables have no
  * triggers, so their writes can never become ops.
  */
@@ -104,6 +104,12 @@ object SyncTriggers {
     /** The synced columns of a table, given all its columns. */
     fun syncedColumns(spec: SyncTableSpec, columns: List<String>): List<String> = columns.filter { it !in spec.localColumns }
 
+    /** SQLite's "now" in milliseconds since 1970 (the phone's time, like `System.currentTimeMillis`). */
+    const val NOW_MILLIS = "CAST(ROUND((julianday('now') - 2440587.5) * 86400000.0) AS INTEGER)"
+
+    /** What a trigger records with each change (HH-5): when it was made, and the phone's clock then. */
+    private const val MADE = "$NOW_MILLIS, (SELECT clock FROM sync_state WHERE id = 1)"
+
     /** The SQL that creates the three triggers of one table (temporary: made again whenever the database opens). */
     fun sql(spec: SyncTableSpec, columns: List<String>): List<String> {
         val t = spec.table
@@ -111,18 +117,19 @@ object SyncTriggers {
         fun filter(row: String) = spec.rowFilter?.let { " AND " + it.replace("ROW", row) }.orEmpty()
         val updated = syncedColumns(spec, columns).filter { it != spec.key }
         require(updated.isNotEmpty()) { "$t has no synced columns" }
+        val into = "INSERT INTO sync_changes (tableName, rowId, `column`, madeAt, clock)"
         val updates = updated.joinToString(" ") { c ->
-            "INSERT INTO sync_changes (tableName, rowId, `column`) SELECT '$t', NEW.`${spec.key}`, '$c' WHERE OLD.`$c` IS NOT NEW.`$c`;"
+            "$into SELECT '$t', NEW.`${spec.key}`, '$c', $MADE WHERE OLD.`$c` IS NOT NEW.`$c`;"
         }
         return listOf(
             "DROP TRIGGER IF EXISTS temp.`sync_insert_$t`",
             "DROP TRIGGER IF EXISTS temp.`sync_update_$t`",
             "DROP TRIGGER IF EXISTS temp.`sync_delete_$t`",
             "CREATE TEMP TRIGGER `sync_insert_$t` AFTER INSERT ON `$t` WHEN $recording${filter("NEW")} BEGIN " +
-                "INSERT INTO sync_changes (tableName, rowId, `column`) VALUES ('$t', NEW.`${spec.key}`, '$ALL'); END",
+                "$into VALUES ('$t', NEW.`${spec.key}`, '$ALL', $MADE); END",
             "CREATE TEMP TRIGGER `sync_update_$t` AFTER UPDATE ON `$t` WHEN $recording${filter("NEW")} BEGIN $updates END",
             "CREATE TEMP TRIGGER `sync_delete_$t` AFTER DELETE ON `$t` WHEN $recording${filter("OLD")} BEGIN " +
-                "INSERT INTO sync_changes (tableName, rowId, `column`) VALUES ('$t', OLD.`${spec.key}`, '$DELETED'); END",
+                "$into VALUES ('$t', OLD.`${spec.key}`, '$DELETED', $MADE); END",
         )
     }
 

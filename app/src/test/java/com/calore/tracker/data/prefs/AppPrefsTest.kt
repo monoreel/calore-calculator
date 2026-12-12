@@ -36,6 +36,17 @@ class AppPrefsTest {
         assertEquals(AppSettings(country = "SK", currency = "EUR", firstRunDone = true), prefs.settings.first())
     }
 
+    @Test
+    fun boxesTakenFirstStayUntilAnswered() = runTest {
+        val prefs = AppPrefs(store(backgroundScope))
+        val c3 = TakenFirst("box-c3", "anna-phone")
+        prefs.addTakenFirst(listOf(c3, TakenFirst("box-a1", "tom-phone")))
+        prefs.addTakenFirst(listOf(c3))
+        assertEquals(setOf(c3, TakenFirst("box-a1", "tom-phone")), prefs.settings.first().takenFirst)
+        prefs.answeredTakenFirst(c3)
+        assertEquals(setOf(TakenFirst("box-a1", "tom-phone")), prefs.settings.first().takenFirst)
+    }
+
     // A real file on disk, written through Okio. In JVM unit tests Android's SDK_INT is 0, so DataStore's
     // java.io.File storage falls back to File.renameTo, which cannot replace an existing file on Windows: the
     // second write would fail there. Okio always moves with "replace existing". Phones (API 26+) are not

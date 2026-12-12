@@ -97,4 +97,29 @@ class CookingRepositoryTest {
         assertEquals(1.0, back.box.remainingFraction, 0.0)
         assertEquals("C7 is next", listOf("C7"), com.calore.tracker.domain.BoxSplitter.nextCodes("C", 1, cooking.activeCodes()))
     }
+
+    @Test
+    fun aBoxSomeoneTookFirstCanBeSwappedForTheOneEaten() = runTest {
+        val mix = foods.getFood(foods.saveCustom(null, "Chili mix", null, Nutrients(kcal = 112.5, protein = 8.0), null))!!
+        val batch = cooking.saveBatch(null, null, "Chili", listOf(mix to 3200.0), cookedGrams = 3000.0, cookedByMemberId = null)
+        val other = cooking.saveBatch(null, null, "Soup", listOf(mix to 1000.0), cookedGrams = 1000.0, cookedByMemberId = null)
+        cooking.fillBoxes("C", listOf(BoxSpec(listOf(batch.id to 500.0), ownerMemberId = null)), mapOf(batch.id to 3))
+        cooking.fillBoxes("S", listOf(BoxSpec(listOf(other.id to 400.0), ownerMemberId = null)), mapOf(other.id to 3))
+        // Half of C1 at lunch; then the household says someone else had taken C1 first (A22).
+        val c1 = cooking.activeBoxes().first().single { it.box.code == "C1" }
+        cooking.eat(c1, share = 0.5, meal = MealType.LUNCH, date = sunday, ownerIsMe = true)
+        val s1 = cooking.activeBoxes().first().single { it.box.code == "S1" }
+
+        // "Pick another box": it was S1. The entry moves there: same day, meal and share of the box.
+        assertTrue(cooking.ateInstead(c1.box.id, s1))
+        val entry = diary.entriesFor(sunday).first().single()
+        assertEquals(MealType.LUNCH, entry.meal)
+        assertEquals(EntryType.BOX, entry.entryType)
+        assertEquals(200.0, entry.grams, 1e-9)
+        assertTrue(entry.name.startsWith("S1"))
+        assertEquals(0.5, cooking.activeBoxes().first().single { it.box.code == "S1" }.box.remainingFraction, 1e-12)
+        assertEquals("C1", cooking.boxCode(c1.box.id))
+        // Nothing to move once the entry has gone.
+        assertEquals(false, cooking.ateInstead(c1.box.id, s1))
+    }
 }
