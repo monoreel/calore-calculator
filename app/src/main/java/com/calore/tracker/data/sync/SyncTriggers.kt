@@ -43,6 +43,53 @@ object SyncTriggers {
     fun spec(table: String): SyncTableSpec? = SPECS.firstOrNull { it.table == table }
 
     /**
+     * In `sync_changes.column`, this before `*` or a column name marks a row that is only what this
+     * phone had when it made or joined the household ([snapshot]), not a change.
+     */
+    const val SNAPSHOT = "~"
+
+    /** Which rows of a table a household snapshot takes ([where], SQL on the row), and which columns (all when null). */
+    data class SnapshotPart(val where: String?, val columns: List<String>? = null)
+
+    /** A recipe someone made, changed or removed; the others are recipe-pack rows exactly as bundled. */
+    private const val OWN_RECIPE = "`key` IS NULL OR userEdited = 1 OR deletedAt IS NOT NULL"
+
+    /**
+     * HH-2: what a phone sends when it makes or joins a household. Bundled data (the recipe packs,
+     * the shops and their products, seed prices) has the same ids and values on every phone, so a
+     * bundled row goes only if the user changed it, and then only what can be changed in it.
+     * Tables not listed here go whole.
+     */
+    private val SNAPSHOT_PARTS: Map<String, List<SnapshotPart>> = mapOf(
+        "recipes" to listOf(
+            SnapshotPart(OWN_RECIPE),
+            // A pack recipe this phone has cooked: how much it weighs cooked (A9).
+            SnapshotPart("NOT ($OWN_RECIPE) AND learnedYieldCount > 0", listOf("learnedYield", "learnedYieldCount")),
+        ),
+        "recipe_ingredients" to listOf(SnapshotPart("recipeId IN (SELECT id FROM recipes WHERE $OWN_RECIPE)")),
+        "recipe_steps" to listOf(SnapshotPart("recipeId IN (SELECT id FROM recipes WHERE $OWN_RECIPE)")),
+        "stores" to listOf(
+            SnapshotPart("`key` IS NULL"),
+            // A bundled shop: only the user's choices.
+            SnapshotPart("`key` IS NOT NULL AND (favorite != 0 OR defaultForSections NOT IN ('', '[]'))", listOf("favorite", "defaultForSections")),
+        ),
+        "store_products" to listOf(SnapshotPart("`key` IS NULL")),
+        "prices" to listOf(SnapshotPart("source != 'SEED'")),
+    )
+
+    /** The parts of [spec]'s table that a household snapshot takes. */
+    fun snapshotParts(spec: SyncTableSpec): List<SnapshotPart> = SNAPSHOT_PARTS[spec.table] ?: listOf(SnapshotPart(null))
+
+    /** The SQL that records a household snapshot of [spec]'s table in `sync_changes` (HH-2). */
+    fun snapshotSql(spec: SyncTableSpec): List<String> = snapshotParts(spec).flatMap { part ->
+        val conditions = listOfNotNull(spec.rowFilter?.replace("ROW.", ""), part.where)
+        val where = if (conditions.isEmpty()) "" else " WHERE " + conditions.joinToString(" AND ") { "($it)" }
+        (part.columns ?: listOf(ALL)).map { column ->
+            "INSERT INTO sync_changes (tableName, rowId, `column`) SELECT '${spec.table}', `${spec.key}`, '$SNAPSHOT$column' FROM `${spec.table}`$where"
+        }
+    }
+
+    /**
      * Shared rows that point at a food. A food goes to the household only once one of these uses it,
      * so a food that is only in the (private) diary never leaves the phone.
      */

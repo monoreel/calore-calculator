@@ -13,6 +13,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -38,6 +39,32 @@ class SyncStoreTest {
 
     private fun CaloreDatabase.addStore(id: String, name: String) =
         sql("INSERT INTO stores (id, name, sectionOrder, favorite, defaultForSections, createdAt, updatedAt) VALUES (?, ?, '', 0, '', 1, 1)", id, name)
+
+    private fun CaloreDatabase.addRecipe(id: String, key: String?, name: String) = sql(
+        "INSERT INTO recipes (id, `key`, name, shortCode, servings, mealTypes, tags, equipment, createdAt, updatedAt) " +
+            "VALUES (?, ?, ?, 'R', 2, '[]', '[]', '[]', 1, 1)",
+        id, key, name,
+    )
+
+    /** What the recipe packs and the shop seed put on every phone, written unrecorded as the app does. */
+    private suspend fun SyncStore.addBundled(phone: CaloreDatabase) = unrecorded {
+        phone.addRecipe("r-pack", "pack-1", "Špagety aglio e olio")
+        phone.sql("INSERT INTO recipe_ingredients (id, recipeId, position, foodUuid, grams) VALUES ('ri-pack', 'r-pack', 0, 'f-pasta', 100)")
+        phone.sql("INSERT INTO recipe_steps (id, recipeId, position, text) VALUES ('rs-pack', 'r-pack', 0, 'Uvařte těstoviny.')")
+        phone.addRecipe("r-goulash", "pack-2", "Guláš")
+        phone.sql(
+            "INSERT INTO stores (id, `key`, name, sectionOrder, favorite, defaultForSections, createdAt, updatedAt) " +
+                "VALUES ('st-albert', 'albert', 'Albert', '[]', 0, '[]', 1, 1), ('st-lidl', 'lidl', 'Lidl', '[]', 0, '[]', 1, 1)",
+        )
+        phone.sql(
+            "INSERT INTO store_products (id, `key`, storeId, name, packAmount, packUnit, preferred, source, createdAt, updatedAt) " +
+                "VALUES ('sp-milk', 'off-milk', 'st-albert', 'Mléko', 1, 'L', 1, 'OFF', 1, 1)",
+        )
+        phone.sql(
+            "INSERT INTO prices (id, storeProductId, priceHalers, currency, date, source, createdAt, updatedAt) " +
+                "VALUES ('p-seed', 'sp-milk', 2490, 'CZK', '2026-11-01', 'SEED', 1, 1)",
+        )
+    }
 
     @Before
     fun setUp() = runBlocking {
@@ -181,6 +208,82 @@ class SyncStoreTest {
         // SQLite's own text of the value: Android's Cursor.getString() would print the REAL 460.0 as "460".
         assertEquals("460.0", phoneB.text("SELECT CAST(kcalPer100g AS TEXT) FROM foods WHERE uuid = 'f1'"))
         assertEquals("0", phoneB.text("SELECT lastUsedAt FROM foods WHERE uuid = 'f1'"))
+    }
+
+    @Test
+    fun makingOrJoiningAHouseholdSendsNoBundledRowNobodyChanged() = runBlocking {
+        a.setRecording(false)
+        a.addBundled(phoneA)
+        // Before the household: the user changed some bundled rows and made their own.
+        phoneA.sql("UPDATE recipes SET name = 'Guláš podle babičky', userEdited = 1 WHERE id = 'r-goulash'")
+        phoneA.sql("INSERT INTO recipe_steps (id, recipeId, position, text) VALUES ('rs-goulash', 'r-goulash', 0, 'Duste 2 hodiny.')")
+        phoneA.sql("UPDATE recipes SET learnedYield = 0.94, learnedYieldCount = 1 WHERE id = 'r-pack'")
+        phoneA.sql("UPDATE stores SET favorite = 1 WHERE id = 'st-lidl'")
+        phoneA.addRecipe("r-mine", null, "Polévka")
+        phoneA.addStore("st-mine", "Večerka")
+        phoneA.sql(
+            "INSERT INTO prices (id, storeProductId, priceHalers, currency, date, source, createdAt, updatedAt) " +
+                "VALUES ('p-mine', 'sp-milk', 2290, 'CZK', '2026-11-05', 'USER', 1, 1)",
+        )
+
+        a.setRecording(true)
+        a.snapshotAll()
+        a.flush("A")
+
+        val sent = a.opsFor(emptyMap()).associate { "${it.table}/${it.rowId}" to it.changes.keys }
+        assertEquals(
+            setOf(
+                "recipes/r-goulash", "recipe_steps/rs-goulash", "recipes/r-pack",
+                "stores/st-lidl", "recipes/r-mine", "stores/st-mine", "prices/p-mine",
+            ),
+            sent.keys,
+        )
+        // Of a bundled row, only what the user changed in it.
+        assertEquals(setOf("learnedYield", "learnedYieldCount"), sent["recipes/r-pack"])
+        assertEquals(setOf("favorite", "defaultForSections"), sent["stores/st-lidl"])
+    }
+
+    @Test
+    fun aJoiningPhoneNeverUndoesAChangeMadeInTheHousehold() = runBlocking {
+        // HH-2 from the user test: the host changed a bundled recipe, then a new phone joined.
+        a.setRecording(false)
+        b.setRecording(false)
+        a.addBundled(phoneA)
+        b.addBundled(phoneB)
+        // Phone B had also changed the goulash, before it joined.
+        phoneB.sql("UPDATE recipes SET name = 'Guláš podle babičky', userEdited = 1 WHERE id = 'r-goulash'")
+
+        a.setRecording(true)
+        a.snapshotAll()
+        a.flush("A")
+        phoneA.sql("UPDATE recipes SET name = 'Aglio e olio s brokolicí', userEdited = 1 WHERE id = 'r-pack'")
+        phoneA.sql("UPDATE recipes SET name = 'Guláš (Tomův)', userEdited = 1 WHERE id = 'r-goulash'")
+        a.flush("A")
+
+        // An hour later phone B joins: it sends what it has, then gets the household's changes.
+        val joining = SyncStore(phoneB, Clock.offset(clock, Duration.ofHours(1)))
+        joining.setRecording(true)
+        joining.snapshotAll()
+        joining.flush("B")
+        a.apply("A", joining.opsFor(emptyMap()))
+        joining.apply("B", a.opsFor(joining.versionVector()))
+
+        for (phone in listOf(phoneA, phoneB)) {
+            assertEquals("Aglio e olio s brokolicí", phone.text("SELECT name FROM recipes WHERE id = 'r-pack'"))
+            assertEquals("Guláš (Tomův)", phone.text("SELECT name FROM recipes WHERE id = 'r-goulash'"))
+        }
+    }
+
+    @Test
+    fun whatAPhoneHadWhenItJoinedIsKeptForPhonesThatJoinLater() = runBlocking {
+        a.setRecording(false)
+        phoneA.addStore("s1", "Albert")
+        a.setRecording(true)
+        a.snapshotAll()
+        assertEquals(1, a.flush("A"))
+        // Phone B has seen it, but a phone that joins next week still needs it.
+        assertEquals(0, a.compact(mapOf("B" to mapOf("A" to 1L))))
+        assertEquals(1, a.opsFor(emptyMap()).size)
     }
 
     @Test

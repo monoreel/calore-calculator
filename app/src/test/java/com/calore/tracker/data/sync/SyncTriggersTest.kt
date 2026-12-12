@@ -53,6 +53,18 @@ class SyncTriggersTest {
     }
 
     @Test
+    fun aHouseholdSnapshotNamesOnlyColumnsThatExist() {
+        for (spec in SyncTriggers.SPECS) {
+            val cols = columns[spec.table]!!
+            for (part in SyncTriggers.snapshotParts(spec)) {
+                part.columns?.let { assertTrue(spec.table, cols.containsAll(it) && it.none { c -> c in spec.localColumns }) }
+            }
+            // Every part is recorded as "what this phone had", never as a change.
+            SyncTriggers.snapshotSql(spec).forEach { assertTrue(it, "'${SyncTriggers.SNAPSHOT}" in it) }
+        }
+    }
+
+    @Test
     fun phoneOnlyColumnsAreNeverRecorded() {
         val foods = SyncTriggers.spec("foods")!!
         val update = SyncTriggers.sql(foods, columns["foods"]!!).single { it.contains("AFTER UPDATE") }
