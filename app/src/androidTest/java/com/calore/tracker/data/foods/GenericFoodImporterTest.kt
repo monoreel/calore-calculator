@@ -104,6 +104,25 @@ class GenericFoodImporterTest {
     }
 
     @Test
+    fun searchWithoutCzechAccentsFindsTheFood() = runTest {
+        val oats = """,{"key":"generic:oats","nameCs":"Ovesné vločky","nameEn":"Rolled oats","section":"GRAINS",
+            "sourceRef":"usda:173904","allergens":["GLUTEN"],"per100g":{"kcal":379,"protein":13.2,"carbs":67.7,"fat":6.5}}"""
+        importer(dataset(1, chickenKcal = 120, extra = oats)).importIfNewer()
+        val soup = foods.saveCustom(null, "Čočková polévka", "Babiččina kuchyně", Nutrients(kcal = 90.0), null)
+        val oatsId = db.foodDao().getByKey("generic:oats")!!.id
+        val chickenId = db.foodDao().getByKey("generic:chicken_breast_raw")!!.id
+
+        // B-1 from the user test: most people type Czech without the accents on a phone.
+        assertEquals(listOf(oatsId), foods.searchLocal("ovesne vlocky").map { it.id })
+        assertEquals(listOf(oatsId), foods.searchLocal("OVESNÉ VLOČKY").map { it.id })
+        assertEquals(listOf(oatsId), foods.searchLocal("ovesné vločky").map { it.id })
+        assertEquals(listOf(chickenId), foods.searchLocal("kureci prsa").map { it.id })
+        assertEquals(listOf(soup), foods.searchLocal("cockova").map { it.id })
+        assertEquals("the brand counts too", listOf(soup), foods.searchLocal("babiccina").map { it.id })
+        assertTrue(foods.searchLocal("ovesne kase").isEmpty())
+    }
+
+    @Test
     fun theBundledAssetImports() = runTest {
         val bundled = GenericFoodImporter(db.foodDao(), prefs, clock) { context.assets.open(GenericFoodImporter.ASSET_PATH) }
         assertTrue(bundled.importIfNewer() > 250)
