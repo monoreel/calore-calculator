@@ -8,7 +8,7 @@ The app was used only through its screens. adb, root and the database were used 
 
 ## 1. Summary
 
-**Results:** 173 checks in 18 areas (A to R): **130 PASS, 13 FAIL, 0 BLOCKED, 30 NOT TESTED**. Of the 13 failed checks, 7 are fixed in draft pull requests and 6 are not fixed. Section 5 checks the 38 milestone "Done when" criteria. Section 6 lists 26 bugs (6 fixed, 20 not fixed) and smaller observations.
+**Results:** 173 checks in 18 areas (A to R): **130 PASS, 13 FAIL, 0 BLOCKED, 30 NOT TESTED**. Of the 13 failed checks, 10 are fixed in draft pull requests (3 of them after the test, on 12 December) and 3 are not fixed. Section 5 checks the 38 milestone "Done when" criteria. Section 6 lists 28 bugs (9 fixed, 19 not fixed) and smaller observations.
 
 **Fixed during the test (6 draft pull requests, each with its own test):**
 
@@ -21,23 +21,25 @@ The app was used only through its screens. adb, root and the database were used 
 | HH-1 | Medium | Household: the app never asked for permission to show notifications, so the hub notification and every request notification were invisible. | [#8](https://github.com/monoreel/calore-calculator/pull/8) |
 | B-2 | Low | Open Food Facts brands showed as raw tags ("xx:Milko"). | [#9](https://github.com/monoreel/calore-calculator/pull/9) |
 
+**Fixed after the test, on the owner's request (12 December 2026, 3 draft pull requests, each with its own test and a re-test on emulators):**
+
+| Bug | How bad | What was wrong | Pull request |
+|---|---|---|---|
+| HH-2 | Medium-high, data loss | Joining a household sent all bundled recipes, shop products and shops, and could overwrite a real edit made on another phone. | [#14](https://github.com/monoreel/calore-calculator/pull/14) |
+| HH-5 | Medium-high | A change got its sync clock when it was sent, not when it was made, so an older offline change won, and the wrong phone was told "someone was faster". Now also the A22 question with "Pick another box" / "Keep it". | [#15](https://github.com/monoreel/calore-calculator/pull/15) (built on #14) |
+| B-1 | Medium-high | Food search needed the Czech accents ("ovesne vlocky" found nothing). | [#16](https://github.com/monoreel/calore-calculator/pull/16) |
+
 **The most important problems that are not fixed (they need the owner or a bigger change):**
 
-1. **HH-2 (medium-high, data loss):** when a phone joins a household, it sends all 1,004 bundled recipes,
-   262 shop products and 10 shops as "new changes". This can overwrite a real edit made on another phone.
-   I proved it: the hub's edit of a recipe was lost on every phone after a new phone joined.
-2. **HH-5 (medium-high):** the household sync gives a change its clock time when it is **sent**, not when it was
-   **made**. So a change made offline beats a newer change made online, and when two phones take the same box,
-   the wrong phone is told "someone was faster".
-3. **B-1 (medium-high):** the food search needs the Czech accents: "ovesne vlocky" finds nothing, only
-   "ovesné vločky" works. Most people type without accents on a phone. (The recipe search already ignores accents.)
-4. **HH-3 (medium, owner decision):** the app never asks for the person's name, so in the household every
+1. **HH-3 (medium, owner decision):** the app never asks for the person's name, so in the household every
    sentence has an empty name: "From  (Calore)", " bought Banany", "Someone: Accepted".
-5. **K-1 (medium):** the home-screen widget does not change after "Ate it" or after switching on hide-numbers,
+2. **K-1 (medium):** the home-screen widget does not change after "Ate it" or after switching on hide-numbers,
    until Android's next update (up to 30 minutes). Milestone M9.2 asks for "within a few seconds".
-6. **PRIV-1 (medium, owner):** the privacy policy screen in the app shows the **draft**, including
+3. **PRIV-1 (medium, owner):** the privacy policy screen in the app shows the **draft**, including
    "Notes for the owner (delete this box before publishing)". It is English only.
-7. **HH-4 (medium):** the hub can change the amount of someone else's "Mine, don't touch" pantry item.
+4. **HH-4 (medium):** the hub can change the amount of someone else's "Mine, don't touch" pantry item.
+5. **HH-6 (medium, found while fixing HH-2):** a phone that joins a household more than 30 days after a change
+   never gets that change, because old sync records are deleted once all known phones have them.
 
 ## 2. Devices
 
@@ -76,6 +78,9 @@ device tests on an Android 15 emulator:
 | #10 cook fills boxes twice | 372 / 372 | 0 | 111 / 111 |
 | #11 recipe search typing | 372 / 372 | 0 | 111 / 111 |
 | #12 reminders on time | 372 / 372 | 0 | 113 / 113 (see the note below) |
+| #14 household join (HH-2) | 373 / 373 | 0 | 117 / 117 (run together with #15, which is built on it) |
+| #15 household clocks (HH-5) | 375 / 375 | 0 | 117 / 117 |
+| #16 food search accents (B-1) | 372 / 372 | 0 | 111 / 111 (first run 110 / 111, see TEST-2) |
 
 Note on #12: of four device-test runs, one had the known flaky TEST-1, one stopped because the emulator's own
 system restarted, and one failed 19 UI tests with "No compose hierarchies found" because the emulator still had
@@ -116,7 +121,7 @@ phone). Only bug screenshots are in `docs/testing/screens/`.
 | B1 | Breakfast, lunch, dinner, snacks; totals against goals by hand (1,461 kcal = 451 + 160 + 850) | PASS | phone |
 | B2 | Previous / next day, "Today" button, jump to a date | PASS | |
 | B3 | Basic foods offline, Czech and English names ("tvaroh" finds quark) | PASS | |
-| B4 | Search without Czech accents ("ovesne vlocky") | FAIL | B-1, screens/B-1 |
+| B4 | Search without Czech accents ("ovesne vlocky") | FAIL | B-1 (fixed, #16; re-test PASS on 12 Dec), screens/B-1 |
 | B5 | Open Food Facts search, Czech products first | PASS | brand tags: B-2 (fixed, #9) |
 | B6 | Custom food with checks (letters, too big numbers, unknown sugar shows "—") | PASS | |
 | B7 | Quick add, edit, delete and undo | PASS | |
@@ -281,14 +286,14 @@ phone). Only bug screenshots are in `docs/testing/screens/`.
 | M2 | QR code; join by scanning it (emulator virtual camera) | PASS | |
 | M3 | Host confirms the new phone; "Share my targets" is off by default | PASS | |
 | M4 | Hub notification with members and last sync | FAIL before #8 (HH-1), PASS with #8 | |
-| M5 | Sync both ways: shopping list, pantry, boxes, recipes | PASS | but HH-2; plans not checked on their own |
-| M6 | Joining sends all bundled data and can overwrite real edits | FAIL | HH-2 |
+| M5 | Sync both ways: shopping list, pantry, boxes, recipes | PASS | but HH-2 (fixed, #14); plans not checked on their own |
+| M6 | Joining sends all bundled data and can overwrite real edits | FAIL | HH-2 (fixed, #14; re-test PASS on 12 Dec) |
 | M7 | Labels Mine / Shared / Up for grabs; "Can I have it?" | PASS | HH-4, screens/HH-4 |
 | M8 | Cook for me: accept (adds the meal to the plan), decline, suggest another time | PASS | names empty (HH-3) |
 | M9 | Buy for me; Send as a message (share sheet, then cancelled) | PASS | |
 | M10 | Activity feed in English and Czech | PASS | names empty, screens/HH-3 |
 | M11 | Up for grabs on Today, Take it goes into my diary | PASS | |
-| M12 | Two phones take the same box while one is offline | FAIL | HH-5 (the wrong phone is told) |
+| M12 | Two phones take the same box while one is offline | FAIL | HH-5 (the wrong phone is told; fixed, #15; re-test PASS on 12 Dec) |
 | M13 | "1 change waiting for home Wi-Fi" with Wi-Fi off, synced when back | PASS | |
 | M14 | Hand over the hub | PASS | the new hub is told only by a notification that could not show (HH-1) |
 | M15 | Remove a member → new code → others scan again | PASS | |
@@ -373,7 +378,7 @@ phone). Only bug screenshots are in `docs/testing/screens/`.
 | M1.8 | Hide-numbers on Today | PASS |
 | M1.9 | Everything reachable; navigation tests | PASS |
 | M2.1 | Food migration and tests | PASS (automatic) |
-| M2.2 | "kuřecí prsa" and "chicken breast" find the same food | automatic test PASS; by hand Czech **without** accents fails (B-1); typing Czech letters through adb is not possible |
+| M2.2 | "kuřecí prsa" and "chicken breast" find the same food | automatic test PASS; by hand Czech **without** accents fails (B-1, fixed in #16); typing Czech letters through adb is not possible |
 | M2.4 | Scan a known product in under 2 s; offline; parser tests | phone camera scan NOT TESTED (owner); typed code and offline PASS; parser tests PASS |
 | M2.5 | Quick add | PASS |
 | M3.1 | Recipe nutrition unit tests | PASS (automatic) |
@@ -434,25 +439,44 @@ show. Test `HouseholdNotificationPermissionTest`. → [#8](https://github.com/mo
 **B-2 (low): Open Food Facts brands show as "xx:Milko".** Test in the parser tests.
 Foods saved before the fix keep the old brand text. → [#9](https://github.com/monoreel/calore-calculator/pull/9)
 
-### Not fixed
+**Fixed after the test (12 December 2026).** The owner asked to fix HH-2, HH-5 and B-1. Each fix has a test that
+fails on the old code and passes now. The household fixes were re-tested on 2 emulators, B-1 on an emulator's
+screens, with one test app that had all fixes together (not pushed).
 
 **HH-2 (medium-high, data loss): joining a household sends all bundled data and can overwrite real edits.**
-Joining (and creating) calls `SyncStore.snapshotAll()`, which marks every row of every shared table as changed,
+Joining (and creating) called `SyncStore.snapshotAll()`, which marked every row of every shared table as changed,
 also the 1,004 bundled recipes (with 9,452 ingredients and 4,628 steps), 262 shop products and 10 shops. A new
 member showed "15357 changes waiting for home Wi-Fi" and waited about 3.5 minutes; a third phone downloaded
 46,132 changes. Proven loss: the hub renamed a bundled recipe; a new phone joined; its snapshot gave the
-untouched recipe a newer clock; after the confirm, the hub's edit was gone on every phone. Not a small fix: it
-needs a rule for "bundled and unchanged" rows. `CLAUDE.md` says bundled data is never sent to the household.
+untouched recipe a newer clock; after the confirm, the hub's edit was gone on every phone.
+*Fix:* bundled rows nobody changed are left out, and what a phone had when it joined gets the oldest possible
+clock, so it never wins over a change made in the household. *Re-test:* the hub renamed a bundled recipe, a phone
+with fresh app data joined; it sent 1 change (not 15,357), was synced 20 seconds after the confirm, the household
+holds 101 changes, and the edit is kept on both phones. → [#14](https://github.com/monoreel/calore-calculator/pull/14)
 
-**HH-5 (medium-high): offline changes get a later clock than they should.** Clocks are given when changes are
-sent (`SyncStore.flush`), not when they are made. Test: Tom (offline) ate box AO1 at 22:13:51; the hub took it at
+**HH-5 (medium-high): offline changes get a later clock than they should.** Clocks were given when changes were
+sent (`SyncStore.flush`), not when they were made. Test: Tom (offline) ate box AO1 at 22:13:51; the hub took it at
 22:13:58; when Tom came back online, Tom was told "Someone was faster" although Tom was first. In general an older
-offline edit beats a newer online edit. Also the A22 text with the box code and the "pick another box / keep it"
-buttons is not built.
+offline edit beat a newer online edit. Also the A22 text with the box code and the "pick another box / keep it"
+buttons was not built. *Fix:* each change records when it was made (database version 13) and gets its clock
+from that. The later taker gets a notification and a card on the Household screen: "Anna had already taken box C3.
+Did you eat a different box?" with **Pick another box** (the diary entry moves to the box picked) and **Keep it**.
+*Re-test:* Tom (offline) took SB1 at 17:40:10, the hub took it at 17:40:52; after the sync the hub was asked
+("Someone had already taken box SB1…", "Someone" because of HH-3) and Tom was not. Pick another box → SB2 moved
+the hub's diary entry to SB2. Screenshots: `screens/HH-5-fixed-taken-first-card.jpg`,
+`screens/HH-5-fixed-pick-another-box.jpg`. → [#15](https://github.com/monoreel/calore-calculator/pull/15)
 
-**B-1 (medium-high): food search needs Czech accents.** "ovesne vlocky" finds nothing; "ovesné vločky" exists.
-`FoodDao.search` uses SQL `LIKE` on the typed phrase; recipes already use an accent-free search key.
-Screenshot: `screens/B-1-search-without-accents.jpg`.
+**B-1 (medium-high): food search needs Czech accents.** "ovesne vlocky" found nothing; "ovesné vločky" existed.
+`FoodDao.search` used SQL `LIKE` on the typed phrase. *Fix:* the food search ignores accents and case like the
+recipe search; no database change. *Re-test:* "ovesne vlocky" shows the basic food (screenshot
+`screens/B-1-fixed-search-without-accents.jpg`). Not yet checked on the owner's phone (it was not connected).
+Before: `screens/B-1-search-without-accents.jpg`. → [#16](https://github.com/monoreel/calore-calculator/pull/16)
+
+### Not fixed
+
+**HH-6 (medium, found while fixing HH-2): a late new phone misses old changes.** Sync records older than
+30 days are deleted once every known phone has them. A phone that joins later never gets those changes, so it
+can miss, for example, a recipe edit made two months ago. This is older than the fixes; it needs its own plan.
 
 **HH-3 (medium, owner decision): no name for the person.** Setup, Profile and Household never ask for a name, so
 the household shows " (this phone)", "From ", "For ", " bought Banany", "Someone: Accepted", "Make 's phone the
@@ -512,8 +536,16 @@ Albert) or an English one ("Long grain rice", Tesco); some come in lowercase ("r
 **TEST-1 (low):** the device test `ResearchConsentTest.under18CantTakePart` is flaky ("Continue" not found once
 in several runs). I did not change it.
 
+**TEST-2 (low):** the device test `RecipeBuilderTest.createEditAndDeleteARecipe` looks for the food search field
+right after it opens, without waiting. It failed once while the PC was busy building, and passed 4 times after.
+I did not change it.
+
 ### Observations (not bugs, or for the owner to decide)
 
+- **HH-OBS-1 (re-test, 12 Dec):** after leaving a household and creating a new one, the hub's Household screen
+  still shows the old message "The hub phone wasn't found…" from the old household.
+- **HH-OBS-2 (re-test, 12 Dec):** creating a new household also shares an old open "Cook for me" request from the
+  previous household; the new member got "Request from ?" for it.
 - **R-OBS-2:** setup step 1 continues with a wrong height; by design (every step can be skipped), the bad value is
   simply not used.
 - **O-OBS-1:** after Android kills the app in the background, the typed search text is gone.
@@ -542,21 +574,22 @@ in several runs). I did not change it.
 
 ## 7. What needs the owner
 
-1. **Review and merge the six fix pull requests** #7, #8, #9, #10, #11, #12 (all built on #6).
+1. **Review and merge the nine fix pull requests** #7, #8, #9, #10, #11, #12, #14, #15 and #16 (all built on #6;
+   #8 is built on #7 and #15 on #14).
 2. **Decide:** a name field for the person (HH-3); the final privacy policy and its Czech text (PRIV-1, your
    input #4); single foods in likes and dislikes (GAP-1); the Czech form of address "vy" or "ty" (CZ-1);
    the shopping-list behaviour in G-OBS-1 and G-OBS-2.
-3. **Bigger fixes that need a plan:** HH-2 (bundled data in the household) and HH-5 (sync clocks). Both are in the
-   household feature, which is still only in debug builds.
-4. **Smaller fixes that could be done next without your decision:** B-1 (accent-free food search), K-1 (widget
-   refresh), HH-4 (lock the amount of someone else's item), F-2, F-3, N-1, UI-1, UI-2, UI-3, UI-5, TEST-1.
+3. **Bigger fix that needs a plan:** HH-6 (a phone joining late misses old changes). It is in the household
+   feature, which is still only in debug builds. (HH-2 and HH-5 are fixed: #14, #15.)
+4. **Smaller fixes that could be done next without your decision:** K-1 (widget refresh), HH-4 (lock the amount
+   of someone else's item), F-2, F-3, N-1, UI-1, UI-2, UI-3, UI-5, TEST-1, TEST-2, HH-OBS-1. (B-1 is fixed: #16.)
 5. **Checks only you can do:** scan a real product with the phone camera (C5); the cycle lock with your finger
    (I7); the household on two real phones and the hub's battery over a day (M11.0); restart the phone and check
    the supplement reminder comes back (J5).
 6. **Data:** the shop product names in DATA-1.
 7. **The test app on your phone:** Calore (debug build with fixes #7–#11) is still installed with test data
-   ("Anna", a test supplement "Vitamin D3" with reminders at 08:00 and 21:15). Please say whether to keep it or
-   uninstall it.
+   ("Anna", a test supplement "Vitamin D3" with reminders at 08:00 and 21:15). The owner said to keep it
+   (12 December).
 
 ## 8. What was not tested, and why
 
