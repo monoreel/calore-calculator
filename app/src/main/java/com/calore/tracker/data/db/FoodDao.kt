@@ -41,6 +41,13 @@ abstract class FoodDao {
     )
     abstract suspend fun search(pattern: String, limit: Int): List<FoodEntity>
 
+    /** The texts food search looks at, in the order it shows foods (user test B-1: matched without accents in Kotlin). */
+    @Query("SELECT id, name, brand, nameCs, nameEn FROM foods ORDER BY isGeneric DESC, lastUsedAt DESC, name")
+    abstract suspend fun searchTexts(): List<FoodSearchText>
+
+    @Query("SELECT * FROM foods WHERE id IN (:ids)")
+    abstract suspend fun getByIds(ids: List<Long>): List<FoodEntity>
+
     @Insert
     abstract suspend fun insert(food: FoodEntity): Long
 
@@ -80,3 +87,6 @@ abstract class FoodDao {
         return existing.id
     }
 }
+
+/** A food's id and the texts search matches ([FoodDao.searchTexts]). */
+data class FoodSearchText(val id: Long, val name: String, val brand: String?, val nameCs: String?, val nameEn: String?)

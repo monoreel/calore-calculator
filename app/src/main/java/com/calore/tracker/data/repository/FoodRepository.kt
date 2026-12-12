@@ -11,6 +11,7 @@ import com.calore.tracker.domain.Food
 import com.calore.tracker.domain.FoodSource
 import com.calore.tracker.domain.Nutrients
 import com.calore.tracker.domain.StableIds
+import com.calore.tracker.domain.matchesSearch
 import com.calore.tracker.domain.newId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -27,10 +28,22 @@ class FoodRepository(
     fun recentFoods(): Flow<List<Food>> =
         foodDao.recent(RECENT_LIMIT).map { foods -> foods.map { it.toDomain() } }
 
+    /**
+     * Foods whose name, brand, Czech or English name hold every word of [query], with accents and
+     * case ignored like the recipe search: "ovesne vlocky" finds "Ovesné vločky" (user test B-1).
+     * Basic foods first, then the most recently used.
+     */
     suspend fun searchLocal(query: String): List<Food> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
-        return foodDao.search(likePattern(trimmed), LOCAL_SEARCH_LIMIT).map { it.toDomain() }
+        val ids = foodDao.searchTexts().asSequence()
+            .filter { matchesSearch(trimmed, it.name, it.brand, it.nameCs, it.nameEn) }
+            .take(LOCAL_SEARCH_LIMIT)
+            .map { it.id }
+            .toList()
+        if (ids.isEmpty()) return emptyList()
+        val byId = foodDao.getByIds(ids).associateBy { it.id }
+        return ids.mapNotNull { byId[it]?.toDomain() }
     }
 
     suspend fun searchOnline(query: String): RemoteResult<List<RemoteFood>> =
@@ -119,14 +132,6 @@ class FoodRepository(
         const val SOURCE_USER = "user"
         const val RECENT_LIMIT = 30
         const val LOCAL_SEARCH_LIMIT = 50
-
-        fun likePattern(query: String): String {
-            val escaped = query
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_")
-            return "%$escaped%"
-        }
     }
 }
 

@@ -33,7 +33,7 @@
 
 ### M2.3 Better food search
 
-- [x] Local search also matches `nameCs` and `nameEn`.
+- [x] Local search also matches `nameCs` and `nameEn`. *Since the December 2026 user test (B-1):* it ignores accents and case like the recipe search (`domain/TextSearch`): "ovesne vlocky" finds "Ovesné vločky", and every typed word must appear in the name, brand, Czech or English name.
 - [x] Result order: **Basic foods**, then **Your foods**, then **Open Food Facts**.
 - [x] Open Food Facts requests prefer products sold in the Czech Republic: languages `cs,en` (already from the locale), plus a country filter if the search API supports it. Check the current API and note what works in `DATA_SOURCES.md`.
 - [x] The parser also reads `quantity` / `product_quantity` (pack size), `stores_tags`, `categories_tags` (mapped to `ShopSection`, best effort) and `allergens_tags` (mapped to `Allergen`). Add fixtures and tests like the existing ones.
