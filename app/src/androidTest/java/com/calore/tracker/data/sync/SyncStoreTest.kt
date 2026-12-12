@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.calore.tracker.data.db.CaloreDatabase
+import com.calore.tracker.domain.sync.TakeConflict
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -284,6 +285,46 @@ class SyncStoreTest {
         // Phone B has seen it, but a phone that joins next week still needs it.
         assertEquals(0, a.compact(mapOf("B" to mapOf("A" to 1L))))
         assertEquals(1, a.opsFor(emptyMap()).size)
+    }
+
+    @Test
+    fun aChangeMadeOfflineDoesNotWinOverALaterOne() = runBlocking {
+        phoneA.addStore("s1", "Albert")
+        a.flush("A")
+        b.apply("B", a.opsFor(emptyMap()))
+        // HH-5 from the user test: B changes the row while offline, A changes it a moment later and syncs at once.
+        phoneB.sql("UPDATE stores SET name = 'Albert Centrum' WHERE id = 's1'")
+        Thread.sleep(50)
+        phoneA.sql("UPDATE stores SET name = 'Albert Hypermarket' WHERE id = 's1'")
+        a.flush("A")
+        // B is back on home Wi-Fi ten minutes later.
+        val home = SyncStore(phoneB, Clock.offset(clock, Duration.ofMinutes(10)))
+        home.flush("B")
+        val fromB = home.opsFor(a.versionVector())
+        val fromA = a.opsFor(home.versionVector())
+        a.apply("A", fromB)
+        home.apply("B", fromA)
+        assertEquals("Albert Hypermarket", phoneA.text("SELECT name FROM stores WHERE id = 's1'"))
+        assertEquals("Albert Hypermarket", phoneB.text("SELECT name FROM stores WHERE id = 's1'"))
+    }
+
+    @Test
+    fun whoeverTookTheBoxLaterIsTold() = runBlocking {
+        phoneA.sql("INSERT INTO boxes (id, code, storage, state, eatByDate, createdAt, updatedAt) VALUES ('box', 'AO1', 'FRIDGE', 'READY', '2026-11-09', 1, 1)")
+        a.flush("A")
+        b.apply("B", a.opsFor(emptyMap()))
+        // B is offline and takes the box first; A takes it a moment later and syncs at once.
+        phoneB.sql("UPDATE boxes SET state = 'EATEN', remainingFraction = 0 WHERE id = 'box'")
+        Thread.sleep(50)
+        phoneA.sql("UPDATE boxes SET state = 'EATEN', remainingFraction = 0 WHERE id = 'box'")
+        a.flush("A")
+        val home = SyncStore(phoneB, Clock.offset(clock, Duration.ofMinutes(10)))
+        home.flush("B")
+        val fromB = home.opsFor(a.versionVector())
+        val fromA = a.opsFor(home.versionVector())
+        // A22: the earlier take wins, so A (later) is told that B had already taken it; B is told nothing.
+        assertEquals(listOf(TakeConflict("box", "B")), a.apply("A", fromB).conflicts)
+        assertEquals(emptyList<TakeConflict>(), home.apply("B", fromA).conflicts)
     }
 
     @Test

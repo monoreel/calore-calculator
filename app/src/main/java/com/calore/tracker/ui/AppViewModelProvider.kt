@@ -229,7 +229,7 @@ object AppViewModelProvider {
         initializer {
             val c = container()
             val app = this[APPLICATION_KEY] as CaloreApp
-            HouseholdViewModel(c.householdRepository, c.householdSync) { on ->
+            HouseholdViewModel(c.householdRepository, c.householdSync, c.appPrefs, c.cookingRepository) { on ->
                 if (on) HubService.start(app) else HubService.stop(app)
             }
         }

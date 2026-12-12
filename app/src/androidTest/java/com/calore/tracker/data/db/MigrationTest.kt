@@ -265,6 +265,29 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migration12To13KeepsWhenEachChangeWasMade() {
+        helper.createDatabase(TEST_DB, 1).use { db -> insertVersion1Rows(db) }
+        helper.runMigrationsAndValidate(TEST_DB, 12, true, *ALL_MIGRATIONS).use { db ->
+            db.execSQL("INSERT INTO sync_state (id, mode) VALUES (1, 1)")
+            db.execSQL(
+                "INSERT INTO sync_ops (opId, deviceId, seq, hlc, tableName, rowId, payload, receivedAt, applied) " +
+                    "VALUES ('op1', 'hub', 1, '1797023677701-00000-hub', 'stores', 's1', '{}', 1, 1)",
+            )
+            db.execSQL("INSERT INTO sync_changes (tableName, rowId, `column`) VALUES ('stores', 's1', 'name')")
+        }
+        val before = System.currentTimeMillis()
+
+        helper.runMigrationsAndValidate(TEST_DB, 13, true, *ALL_MIGRATIONS).use { db ->
+            assertEquals(listOf("Oats", "Rice"), db.strings("SELECT name FROM foods ORDER BY id"))
+            // The newest clock this phone has seen, and a change waiting from before the update counts as made now.
+            assertEquals(listOf("1797023677701-00000-hub"), db.strings("SELECT clock FROM sync_state"))
+            assertEquals(listOf("name 1797023677701-00000-hub"), db.strings("SELECT `column` || ' ' || clock FROM sync_changes"))
+            val madeAt = db.strings("SELECT madeAt FROM sync_changes").single().toLong()
+            assertTrue("$madeAt should be about $before", madeAt in before - 60_000..System.currentTimeMillis() + 60_000)
+        }
+    }
+
     private fun SupportSQLiteDatabase.nullableStrings(sql: String): List<String?> = query(sql).use { cursor ->
         buildList { while (cursor.moveToNext()) add(if (cursor.isNull(0)) null else cursor.getString(0)) }
     }

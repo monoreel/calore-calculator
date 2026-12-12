@@ -111,6 +111,17 @@ abstract class CookingDao {
         return insertDiaryEntry(entry)
     }
 
+    /** The newest diary entry for a box on this phone (A22: a box someone else had taken first). */
+    @Query("SELECT * FROM diary_entries WHERE boxId = :boxId ORDER BY createdAt DESC, id DESC LIMIT 1")
+    abstract suspend fun latestEntryFor(boxId: String): DiaryEntryEntity?
+
+    /** A22 "Did you eat a different box?": the diary entry moves from the box taken twice to [updated], together. */
+    @Transaction
+    open suspend fun eatInstead(oldEntryId: Long, updated: BoxEntity, entry: DiaryEntryEntity, now: Long): Long {
+        deleteDiaryEntry(oldEntryId)
+        return eatBox(updated, entry, now)
+    }
+
     /** Undo of [eatBox]: the box as it was, its slot not done, and no diary entry. */
     @Transaction
     open suspend fun undoEat(previous: BoxEntity, entryId: Long, now: Long) {

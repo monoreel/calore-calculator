@@ -148,6 +148,20 @@ class SyncEngineTest {
     }
 
     @Test
+    fun aChangeGetsTheClockOfWhenItWasMade() {
+        // HH-5: made offline at 1,000, sent much later: the clock still says 1,000.
+        assertEquals(Hlc(1_000, 0, "tom"), Hlc.forChange("tom", madeAt = 1_000, seen = Hlc(400, 3, "hub")))
+        assertEquals(Hlc(1_000, 0, "tom"), Hlc.forChange("tom", madeAt = 1_000, seen = null))
+        // Made after seeing a newer clock (this phone's time is behind): still later than what it saw.
+        val seen = Hlc(5_000, 2, "hub")
+        val mine = Hlc.forChange("tom", madeAt = 1_000, seen = seen)
+        assertEquals(Hlc(5_000, 3, "tom"), mine)
+        assertTrue(mine > seen)
+        // What a phone had when it joined is older than any change.
+        assertTrue(Hlc.snapshot("tom") < Hlc.forChange("anna", madeAt = 1, seen = null))
+    }
+
+    @Test
     fun versionVectorsAndCompaction() {
         val day = 24 * 60 * 60 * 1000L
         val ops = (1L..5L).map { SyncOp("a$it", "A", it, Hlc(it * day, 0, "A"), "boxes", "b", emptyMap()) } +

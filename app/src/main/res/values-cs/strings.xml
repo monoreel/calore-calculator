@@ -1293,7 +1293,12 @@ Jde o odhad. Může se lišit o několik procent, ale dobře poslouží ke sledo
     <string name="household_notify_hub_now_title">Tento telefon je teď centrála</string>
     <string name="household_notify_hub_now_text">Otevřete Domácnost a zapněte režim centrály, ať se ostatní můžou synchronizovat, i když je Calore zavřené.</string>
     <string name="household_notify_taken_title">Někdo byl rychlejší</string>
-    <string name="household_notify_taken_text">%1$s už si vzal(a) krabičku, kterou jste si vzali vy. Podívejte se na ni v Kuchyni.</string>
+    <string name="household_notify_taken_text">%1$s už si vzal(a) krabičku %2$s. Snědli jste jinou krabičku?</string>
+    <string name="household_someone">Někdo</string>
+    <string name="household_taken_pick">Vybrat jinou krabičku</string>
+    <string name="household_taken_keep">Ponechat</string>
+    <string name="household_taken_pick_title">Kterou krabičku jste snědli?</string>
+    <string name="household_taken_no_boxes">Jiné krabičky tu nejsou.</string>
     <string name="hub_explain_title">Váš telefon bude centrálou domácnosti.</string>
     <string name="hub_explain_text">Calore nemá placené servery, a proto je zdarma. Sdílený seznam, lednice a krabičky vaší domácnosti jsou proto uložené v tomto telefonu a sdílí se přes domácí Wi-Fi.</string>
     <string name="hub_explain_battery">• Když je režim centrály zapnutý, spotřebuje trochu baterie.</string>

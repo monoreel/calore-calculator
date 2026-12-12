@@ -381,5 +381,26 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
     }
 }
 
+/**
+ * Version 13 (HH-5): a recorded change keeps when it was made and the phone's clock then, so its op
+ * gets its clock from the time of the change, not from the time it is sent. Changes recorded before
+ * the update count as made now.
+ */
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `sync_changes` ADD COLUMN `madeAt` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `sync_changes` ADD COLUMN `clock` TEXT")
+        db.execSQL("ALTER TABLE `sync_state` ADD COLUMN `clock` TEXT")
+        db.execSQL("UPDATE sync_state SET clock = (SELECT MAX(hlc) FROM sync_ops)")
+        db.execSQL(
+            "UPDATE sync_changes SET madeAt = CAST(ROUND((julianday('now') - 2440587.5) * 86400000.0) AS INTEGER), " +
+                "clock = (SELECT MAX(hlc) FROM sync_ops)",
+        )
+    }
+}
+
 /** Every migration, oldest first. Pass these to the database builder and to migration tests. */
-val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
+    MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+)

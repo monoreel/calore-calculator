@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -51,10 +52,21 @@ data class AppSettings(
     val productsSeedVersion: Int = 0,
     /** Version of the big recipe pack (`recipes/pack-cz.json`, 0.14) imported; 0 = never. */
     val packRecipesVersion: Int = 0,
+    /** A22: boxes this phone took after someone else had, not answered yet ([TakenFirst]). */
+    val takenFirst: Set<TakenFirst> = emptySet(),
 ) {
     companion object {
         const val DEFAULT_COUNTRY = "CZ"
         const val DEFAULT_CURRENCY = "CZK"
+    }
+}
+
+/** A22: box [boxId] was already taken on the phone [earlierDevice] when this phone took it. */
+data class TakenFirst(val boxId: String, val earlierDevice: String) {
+    internal fun encode() = "$boxId\t$earlierDevice"
+
+    internal companion object {
+        fun decode(text: String): TakenFirst? = text.split('\t').takeIf { it.size == 2 }?.let { TakenFirst(it[0], it[1]) }
     }
 }
 
@@ -84,6 +96,7 @@ class AppPrefs(private val dataStore: DataStore<Preferences>) {
                 storesSeedVersion = prefs[STORES_SEED_VERSION] ?: 0,
                 productsSeedVersion = prefs[PRODUCTS_SEED_VERSION] ?: 0,
                 packRecipesVersion = prefs[PACK_RECIPES_VERSION] ?: 0,
+                takenFirst = prefs[TAKEN_FIRST].orEmpty().mapNotNullTo(HashSet(), TakenFirst::decode),
             )
         }
 
@@ -159,6 +172,16 @@ class AppPrefs(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[PACK_RECIPES_VERSION] = version }
     }
 
+    /** A22: boxes taken here after someone else had; they stay until the user answers ([answeredTakenFirst]). */
+    suspend fun addTakenFirst(boxes: Collection<TakenFirst>) {
+        if (boxes.isEmpty()) return
+        dataStore.edit { it[TAKEN_FIRST] = it[TAKEN_FIRST].orEmpty() + boxes.map(TakenFirst::encode) }
+    }
+
+    suspend fun answeredTakenFirst(box: TakenFirst) {
+        dataStore.edit { it[TAKEN_FIRST] = it[TAKEN_FIRST].orEmpty() - box.encode() }
+    }
+
     /** The flags set once when the profile moves out of the old settings (M1.1), in one write. */
     suspend fun markProfileMoved(existingUser: Boolean, birthDateToConfirm: Boolean) {
         dataStore.edit {
@@ -189,5 +212,6 @@ class AppPrefs(private val dataStore: DataStore<Preferences>) {
         private val PLANNER_PREFS_ASKED = booleanPreferencesKey("planner_prefs_asked")
         private val STORES_SEED_VERSION = intPreferencesKey("stores_seed_version")
         private val PRODUCTS_SEED_VERSION = intPreferencesKey("products_seed_version")
+        private val TAKEN_FIRST = stringSetPreferencesKey("taken_first")
     }
 }

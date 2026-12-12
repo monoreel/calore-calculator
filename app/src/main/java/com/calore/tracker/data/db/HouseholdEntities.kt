@@ -114,8 +114,15 @@ data class SyncChangeEntity(
     val rowId: String,
     /** A column name, `*` for a new row, or `__deleted` for a removed row. */
     val column: String,
+    /** When the change was made (milliseconds, the phone's time): its clock comes from this, not from when it is sent (HH-5). */
+    @ColumnInfo(defaultValue = "0") val madeAt: Long,
+    /** The newest clock this phone had made or seen then ([SyncStateEntity.clock]), so the change's clock is later. */
+    val clock: String?,
 )
 
-/** One row: 0 = not in a household, 1 = record local changes, 2 = applying incoming ops. Local. */
+/**
+ * One row: [mode] 0 = not in a household, 1 = record local changes, 2 = applying incoming ops;
+ * [clock] the newest clock this phone has made or seen (A22). Local.
+ */
 @Entity(tableName = "sync_state")
-data class SyncStateEntity(@PrimaryKey val id: Int, val mode: Int)
+data class SyncStateEntity(@PrimaryKey val id: Int, val mode: Int, val clock: String?)

@@ -1244,7 +1244,12 @@ This is an estimate. It can be off by a few percent, but it is good for followin
     <string name="household_notify_hub_now_title">This phone is the hub now</string>
     <string name="household_notify_hub_now_text">Open Household to turn on hub mode, so others can sync when Calore is closed.</string>
     <string name="household_notify_taken_title">Someone took it first</string>
-    <string name="household_notify_taken_text">%1$s had already taken a box you took. Check the box in Kitchen.</string>
+    <string name="household_notify_taken_text">%1$s had already taken box %2$s. Did you eat a different box?</string>
+    <string name="household_someone">Someone</string>
+    <string name="household_taken_pick">Pick another box</string>
+    <string name="household_taken_keep">Keep it</string>
+    <string name="household_taken_pick_title">Which box did you eat?</string>
+    <string name="household_taken_no_boxes">There are no other boxes.</string>
     <string name="hub_explain_title">Your phone will be the household hub.</string>
     <string name="hub_explain_text">Calore has no paid servers, which keeps it free. So your household\'s shared list, fridge and boxes are kept on this phone and shared over your home Wi-Fi.</string>
     <string name="hub_explain_battery">• It uses a little battery while hub mode is on.</string>

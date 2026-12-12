@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +47,7 @@ import com.calore.tracker.R
 import com.calore.tracker.data.db.HouseholdDeviceEntity
 import com.calore.tracker.data.household.HouseholdState
 import com.calore.tracker.data.household.SyncProblem
+import com.calore.tracker.domain.BoxView
 import com.calore.tracker.domain.household.HouseholdInvite
 import com.calore.tracker.ui.AppViewModelProvider
 import com.calore.tracker.ui.components.SectionHeader
@@ -63,6 +65,8 @@ fun HouseholdScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val invite by viewModel.invite.collectAsStateWithLifecycle()
+    val boxes by viewModel.boxes.collectAsStateWithLifecycle()
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var explainHub by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
@@ -82,6 +86,9 @@ fun HouseholdScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!state.loaded) return@Column
+            for (taken in state.takenFirst) {
+                TakenFirstCard(taken, onPick = { picking = taken.taken.boxId }, onKeep = { viewModel.keep(taken.taken) })
+            }
             when (val household = state.household) {
                 HouseholdState.None -> NotInHousehold(onCreate = { creating = true }, onJoin = onJoin)
                 is HouseholdState.NeedsKey -> NeedsKey(household.household.name, onJoin = onJoin, onLeave = { confirmLeave = true })
@@ -122,6 +129,16 @@ fun HouseholdScreen(
         )
     }
     invite?.let { CodeDialog(it, onDismiss = viewModel::hideCode) }
+    state.takenFirst.firstOrNull { it.taken.boxId == picking }?.let { taken ->
+        PickBoxDialog(
+            boxes = boxes,
+            onPick = { box ->
+                picking = null
+                viewModel.ateInstead(taken.taken, box)
+            },
+            onDismiss = { picking = null },
+        )
+    }
     if (confirmLeave) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
@@ -136,6 +153,45 @@ fun HouseholdScreen(
             dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/** A22: "Anna had already taken box C3. Did you eat a different box?" */
+@Composable
+private fun TakenFirstCard(taken: TakenBox, onPick: () -> Unit, onKeep: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.household_notify_taken_title), style = MaterialTheme.typography.titleMedium)
+            val name = taken.name ?: stringResource(R.string.household_someone)
+            Text(stringResource(R.string.household_notify_taken_text, name, taken.code), style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onPick) { Text(stringResource(R.string.household_taken_pick)) }
+                OutlinedButton(onClick = onKeep) { Text(stringResource(R.string.household_taken_keep)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickBoxDialog(boxes: List<BoxView>, onPick: (BoxView) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.household_taken_pick_title)) },
+        text = {
+            if (boxes.isEmpty()) {
+                Text(stringResource(R.string.household_taken_no_boxes))
+            } else {
+                Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    for (box in boxes) {
+                        TextButton(onClick = { onPick(box) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("${box.box.code} · ${box.name}", modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
