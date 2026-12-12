@@ -10,6 +10,12 @@ data class Hlc(val wallMillis: Long, val counter: Int, val deviceId: String) : C
     fun encode(): String = "%013d-%05d-%s".format(wallMillis, counter, deviceId)
 
     companion object {
+        /**
+         * The clock of what a phone already had when it made or joined a household (HH-2): older
+         * than any change, so it fills in what the others don't have and never overwrites a change.
+         */
+        fun snapshot(deviceId: String): Hlc = Hlc(0, 0, deviceId)
+
         fun parse(text: String): Hlc? {
             val parts = text.split('-', limit = 3)
             if (parts.size != 3 || parts[0].length != 13 || parts[1].length != 5) return null

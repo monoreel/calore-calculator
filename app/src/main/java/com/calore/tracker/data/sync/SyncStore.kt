@@ -69,12 +69,13 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
         HlcClock(deviceId, clock::millis, latest?.copy(deviceId = deviceId)).also { hlc = it }
     }
 
-    /** Every shared row as changed, so it goes to the household (creating or joining one). */
+    /**
+     * What this phone has, so it goes to the household (creating or joining one). Bundled rows nobody
+     * changed stay out ([SyncTriggers.snapshotParts]); the rest becomes ops with the oldest clock
+     * ([Hlc.snapshot]) in [flush], so it never overwrites a change made on another phone (HH-2).
+     */
     suspend fun snapshotAll() = transaction {
-        for (spec in SyncTriggers.SPECS) {
-            val filter = spec.rowFilter?.let { " WHERE " + it.replace("ROW.", "") }.orEmpty()
-            execSQL("INSERT INTO sync_changes (tableName, rowId, `column`) SELECT '${spec.table}', `${spec.key}`, '${SyncTriggers.ALL}' FROM `${spec.table}`$filter")
-        }
+        for (spec in SyncTriggers.SPECS) SyncTriggers.snapshotSql(spec).forEach(::execSQL)
     }
 
     /** The `SyncWriter`: recorded changes become ops with this device's next seq and a new clock. Returns how many. */
@@ -84,11 +85,12 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
         }
         if (changes.isEmpty()) return@transaction 0
         val clockNow = clockFor(deviceId)
+        val old = Hlc.snapshot(deviceId)
         var seq = query("SELECT COALESCE(MAX(seq), 0) FROM sync_ops WHERE deviceId = ?", arrayOf(deviceId)).use { it.moveToFirst(); it.getLong(0) }
         var made = 0
         val sent = HashSet<String>()
-        fun emit(table: String, rowId: String, values: Map<String, String?>) {
-            val op = SyncOp(newId(), deviceId, ++seq, clockNow.tick(), table, rowId, values)
+        fun emit(table: String, rowId: String, values: Map<String, String?>, hlc: Hlc) {
+            val op = SyncOp(newId(), deviceId, ++seq, hlc, table, rowId, values)
             insertOp(this, op, applied = true)
             values.keys.forEach { setFieldClock(this, table, rowId, it, op.hlc) }
             made++
@@ -99,24 +101,34 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
         for ((key, group) in changes.groupBy({ it.second }, { it.third })) {
             val (table, rowId) = key
             val spec = SyncTriggers.spec(table) ?: continue
-            if (table == "foods" && (rowId in sent || (!everSynced(table, rowId) && !foodInUse(this, rowId)))) continue
+            if (table == "foods" && !everSynced(table, rowId) && !foodInUse(this, rowId)) continue
             val row = readRow(this, spec, rowId)
-            val values: Map<String, String?> = when {
-                row == null && SyncTriggers.DELETED in group -> mapOf(SyncTriggers.DELETED to "true")
-                row == null -> continue
-                SyncTriggers.ALL in group || SyncTriggers.DELETED in group -> row
-                else -> group.filter { it in row }.associateWith { row[it] }
+            val (marked, real) = group.partition { it.startsWith(SyncTriggers.SNAPSHOT) }
+            val changed: Map<String, String?> = when {
+                real.isEmpty() -> emptyMap()
+                row == null && SyncTriggers.DELETED in real -> mapOf(SyncTriggers.DELETED to "true")
+                row == null -> emptyMap()
+                SyncTriggers.ALL in real || SyncTriggers.DELETED in real -> row
+                else -> real.filter { it in row }.associateWith { row[it] }
             }
-            if (values.isEmpty()) continue
-            // The food a shared row points at goes first, the first time.
-            val foodUuid = SyncTriggers.FOOD_REFS[table]?.let { values[it] }?.let { decode(it) as? String }
+            // What this phone had when it made or joined the household: only what no change here covers.
+            val had = marked.map { it.removePrefix(SyncTriggers.SNAPSHOT) }
+            val kept: Map<String, String?> = when {
+                row == null || (table == "foods" && rowId in sent) -> emptyMap()
+                SyncTriggers.ALL in had -> row
+                else -> had.filter { it in row }.associateWith { row[it] }
+            } - changed.keys
+            if (kept.isEmpty() && changed.isEmpty()) continue
+            // The food a shared row points at goes first, the first time: what this phone has, so with the oldest clock.
+            val foodUuid = SyncTriggers.FOOD_REFS[table]?.let { (kept + changed)[it] }?.let { decode(it) as? String }
             if (foodUuid != null && foodUuid !in sent && !everSynced("foods", foodUuid)) {
                 readRow(this, foods, foodUuid)?.takeIf { it["key"] == null }?.let { food ->
-                    emit("foods", foodUuid, food)
+                    emit("foods", foodUuid, food, old)
                     sent += foodUuid
                 }
             }
-            emit(table, rowId, values)
+            if (kept.isNotEmpty()) emit(table, rowId, kept, old)
+            if (changed.isNotEmpty()) emit(table, rowId, changed, clockNow.tick())
             if (table == "foods") sent += rowId
         }
         execSQL("DELETE FROM sync_changes WHERE id <= ?", arrayOf(changes.last().first))
@@ -193,9 +205,14 @@ class SyncStore(private val database: CaloreDatabase, private val clock: Clock) 
         ops + recorded
     }
 
-    /** A22 compaction: applied ops older than 30 days that every known phone has seen. */
+    /**
+     * A22 compaction: applied ops older than 30 days that every known phone has seen. An op also has
+     * to have been on this phone for 30 days: what a phone had when it joined has the oldest clock
+     * ([Hlc.snapshot]) but must stay as long as any other op.
+     */
     suspend fun compact(peers: Map<String, Map<String, Long>>): Int = transaction {
-        val all = query("SELECT opId, deviceId, seq, hlc, tableName, rowId, payload FROM sync_ops WHERE applied = 1").use { c ->
+        val cutoff = clock.millis() - SyncEngine.COMPACT_AFTER_DAYS * 24 * 60 * 60 * 1000
+        val all = query("SELECT opId, deviceId, seq, hlc, tableName, rowId, payload FROM sync_ops WHERE applied = 1 AND receivedAt < ?", arrayOf(cutoff)).use { c ->
             buildList { while (c.moveToNext()) readOp(c)?.let(::add) }
         }
         val old = SyncEngine.compactable(all, clock.millis(), peers)
