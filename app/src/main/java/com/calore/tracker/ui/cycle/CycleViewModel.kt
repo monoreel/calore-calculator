@@ -128,8 +128,7 @@ class CycleViewModel(private val cycle: CycleRepository, private val clock: Cloc
     }
 
     fun setAppLock(lock: AppLock) {
-        val current = uiState.value.settings
-        viewModelScope.launch { cycle.saveSettings(current.copy(appLock = lock)) }
+        viewModelScope.launch { cycle.setAppLock(lock) }
     }
 
     fun periodStarted(date: LocalDate) {

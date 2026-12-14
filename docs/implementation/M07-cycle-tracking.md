@@ -62,6 +62,7 @@ The owner asked for a way to adjust the cycle by hand, because every body is dif
 - [x] **Logged periods** list in the same dialog: change the first and last day of any period, mark it "still going", delete it, or add a past period. A change is refused when the last day is before the first, a day is in the future, or the days overlap another logged period (`Cycles.checkPeriod`, unit-tested).
 - [x] The usual-length fields moved from the settings section into this dialog. The "use my numbers" choice is stored in `cycle_prefs` (`own_lengths`); "Delete all cycle data" resets it too.
 - [x] **Lock (privacy):** choosing a lock first asks the user to unlock once, so they see it works and the section stays open; without a screen lock, a dialog explains it and opens the phone's security settings.
+- [x] **Lock made stricter (14 December 2026, after the owner's phone test):** the app also locks every time it is opened anew, not only when it leaves the screen; the screens read the lock without a delay, so coming back never draws the open content first; the lock setting has its own setter in `cycle_prefs` (`CyclePrefs.setAppLock`), so saving another cycle setting can never switch it off; and when the phone has no screen lock any more, the lock screen says so and opens the page that sets one. Tests: `CyclePrefsTest`, `AppLockTest`. The owner's report ("I restarted the app and entered the locked section") could not be repeated on an Android 15 emulator with a PIN, before or after the change.
 
 ## Out of scope
 

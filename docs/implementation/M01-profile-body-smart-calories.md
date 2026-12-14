@@ -69,6 +69,7 @@
 
 - [x] Channels, each created when its feature is first switched on: *Progress* (check-ins, measurement reminders), *Freshness* (M4), *Cooking timers* (M4), *Supplements* (M8), *Household* (M11).
 - [x] A helper that asks for `POST_NOTIFICATIONS` (Android 13+) with a short explanation, only when the user turns on something that needs it.
+- [x] *As built (14 December 2026):* when Android shows no question any more (refused for good, or notifications switched off in the settings), the helper shows a window with **Open settings**, which opens this app's notification page (`SystemSettings.notificationPages`). The page opens on top of Calore, so Back returns to the same place, and the thing the user switched on goes on by itself when notifications are allowed. `PermissionOutcomes` (unit-tested) tells a fresh "no" from "Android did not ask".
 
 ### M1.7 Smart maintenance and the weekly check-in
 
