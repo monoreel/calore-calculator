@@ -83,6 +83,25 @@ def number(text, kind):
     return kind(text)
 
 
+def eu_carbs(values):
+    """Carbohydrate the way EU labels count it (Regulation 1169/2011): without fibre.
+
+    USDA nutrient 205 is "carbohydrate, by difference", which includes fibre. Open Food Facts
+    products and the foods people type in from a label do not, so the day's carbohydrate total
+    would mix two meanings. Sugars are part of carbohydrate, so the result is never below them.
+    Energy is not touched: it stays USDA's own value.
+    """
+    if values.get("carbs") is None:
+        return None  # food_entry() reports the missing value
+    carbs = float(values["carbs"]) - float(values.get("fiber") or 0.0)
+    return max(carbs, float(values.get("sugar") or 0.0), 0.0)
+
+
+def with_eu_carbs(values):
+    carbs = eu_carbs(values)
+    return values if carbs is None else dict(values, carbs=carbs)
+
+
 def per100g(values):
     out = {}
     for field in ("kcal", "protein", "carbs", "fat", "fiber", "sugar", "ironMg", "magnesiumMg", "vitaminCMg"):
@@ -136,7 +155,7 @@ def main():
                 split_list(row["allergens"], ALLERGENS, "allergen", key),
                 split_list(row["animalFlags"], ANIMAL_FLAGS, "animal flag", key),
                 number(row["defaultPackGrams"], float), row["storage"], number(row["shelfLifeDays"], int),
-                number(row["gramsPerPiece"], float), f"usda:{row['fdcId']}", per100g(values),
+                number(row["gramsPerPiece"], float), f"usda:{row['fdcId']}", per100g(with_eu_carbs(values)),
             ))
 
     with open(os.path.join(HERE, "off-foods.json"), encoding="utf-8") as f:

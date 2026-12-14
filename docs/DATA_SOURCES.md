@@ -52,6 +52,8 @@ Where Calore gets its information about foods, products, prices, recipes and hea
 
 **How:** the builder downloads the files once from <https://fdc.nal.usda.gov/>. A script in `tools/generic-foods/` picks the foods and writes `app/src/main/assets/foods/generic-cz.json`. **The app never connects to USDA.** Dataset version 1 (6 November 2026): 278 foods from SR Legacy (April 2018) and Foundation Foods (December 2025), plus 6 Czech foods from Open Food Facts labels: 284 in total. Every food records its source (`usda:<fdcId>` or `off:<barcode>`).
 
+**Carbohydrate without fibre (dataset version 2, 14 December 2026):** USDA's carbohydrate ("by difference") includes fibre. EU food labels, and so Open Food Facts and the foods people type in from a label, give carbohydrate without fibre. To make every food in the diary count the same way, the builder stores `carbohydrate − fibre` for the USDA foods, and never less than the food's sugars (sugars are part of carbohydrate). Example: rolled oats 67.7 g → 57.6 g per 100 g. 197 of the 278 USDA foods changed. Calories did not change: they are USDA's own energy values. Fibre, sugars and all other values did not change. Diary entries already logged keep the numbers they were saved with.
+
 **Licence:** public domain (CC0 1.0). No conditions; we still credit it in About.
 
 **Notes:** the data is American. For basic, unprocessed foods (meat, rice, vegetables, oils) the values are close to what is sold in Czechia. Czech names are our own translations, reviewed by the owner.

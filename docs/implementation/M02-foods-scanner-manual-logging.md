@@ -24,6 +24,7 @@
 
   and writes `app/src/main/assets/foods/generic-cz.json` with nutrients per 100 g: energy (kcal), protein, carbohydrate, fat, fibre, sugars, iron, magnesium and vitamin C, plus a `datasetVersion` and a `sources` list.
 - [x] Choose about **300 common foods** for Czech home cooking, spread over all `ShopSection`s. (Version 1: 284 foods, every section covered. Basic foods are read-only in the app and appear under Recent only after they are used.)
+- [x] Carbohydrate is counted the EU label way, without fibre, so basic foods and label foods add up the same. *As built (dataset version 2, 14 December 2026):* USDA's "carbohydrate, by difference" includes fibre; the builder writes `carbohydrate − fibre`, never less than the sugars. Energy stays USDA's own value. See `docs/DATA_SOURCES.md`, section 2.
 - [x] Foods that USDA doesn't have (for example *tvaroh*, Czech breads) are added with values from a typical Czech product label on Open Food Facts, with `sourceRef = off:<barcode>`.
 - [ ] Optional: if ÚZEI allows it (owner input #2), use NutriDatabaze.cz values for Czech foods instead. *(Waiting for owner input #2.)*
 - [x] In the app, an importer runs on start when the asset's `datasetVersion` is newer than the stored one. It upserts by `key`, keeps uuids stable, and never touches the user's own foods.
