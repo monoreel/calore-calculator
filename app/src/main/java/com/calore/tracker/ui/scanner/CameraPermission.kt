@@ -1,12 +1,8 @@
 package com.calore.tracker.ui.scanner
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +31,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.calore.tracker.R
+import com.calore.tracker.domain.permission.PermissionOutcomes
+import com.calore.tracker.ui.system.SystemSettings
 
 /** Whether a scanning screen may use the camera, and how to ask for it. */
 @Stable
@@ -62,12 +60,15 @@ fun rememberCameraAccess(): CameraAccess {
     val activity = LocalActivity.current
     val access = remember { CameraAccess(hasCamera(context)) }
     var askedOnce by rememberSaveable { mutableStateOf(false) }
+    var explainBefore by rememberSaveable { mutableStateOf(false) }
+    fun shouldExplain() = activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         access.granted = granted
-        access.blocked = !granted && activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+        access.blocked = activity != null && PermissionOutcomes.of(granted, explainBefore, shouldExplain()).needsSettings
     }
     access.launch = {
         askedOnce = true
+        explainBefore = shouldExplain()
         launcher.launch(Manifest.permission.CAMERA)
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -102,20 +103,10 @@ private fun hasCamera(context: Context) =
 
 /** The system page where a screen lock (PIN, pattern, password, fingerprint or face) is set up. */
 fun openSecuritySettings(context: Context) {
-    try {
-        context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
-        context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
+    SystemSettings.open(context, SystemSettings.screenLockPages())
 }
 
 /** The system page of this app, where its permissions are switched on. */
 fun openAppSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    try {
-        context.startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
+    SystemSettings.open(context, SystemSettings.appPages(context.packageName))
 }

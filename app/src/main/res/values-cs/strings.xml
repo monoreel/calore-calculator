@@ -516,8 +516,10 @@ Jde o odhad. Může se lišit o několik procent, ale dobře poslouží ke sledo
     <string name="scanner_add_yourself">Přidat</string>
     <string name="scanner_offline">Jste offline a tento výrobek zatím v telefonu není. Zkuste to znovu po připojení, nebo ho přidejte sami.</string>
     <string name="scanner_scan_again">Načíst znovu</string>
-    <string name="camera_blocked_text">Fotoaparát je pro Calore vypnutý. Otevřete nastavení, klepněte na Oprávnění, pak na Fotoaparát a zvolte Povolit.</string>
+    <string name="camera_blocked_text">Fotoaparát je pro Calore vypnutý. Klepněte na Otevřít nastavení, pak na Oprávnění, pak na Fotoaparát a zvolte Povolit. Potom se vraťte tlačítkem Zpět.</string>
     <string name="open_settings">Otevřít nastavení</string>
+    <string name="notify_settings_title">Oznámení jsou vypnutá</string>
+    <string name="notify_settings_text">Android nedovoluje aplikaci Calore zobrazovat oznámení. Klepněte na Otevřít nastavení a zapněte „Povolit oznámení“. Potom se vraťte tlačítkem Zpět.</string>
 
     <!-- Quick add -->
     <string name="quick_add_title">Rychlý záznam</string>

@@ -501,8 +501,10 @@ This is an estimate. It can be off by a few percent, but it is good for followin
     <string name="scanner_add_yourself">Add it</string>
     <string name="scanner_offline">You are offline, and this product is not on the phone yet. Try again when you are online, or add it yourself.</string>
     <string name="scanner_scan_again">Scan again</string>
-    <string name="camera_blocked_text">The camera is switched off for Calore. Open the settings, tap Permissions, then Camera, and choose Allow.</string>
+    <string name="camera_blocked_text">The camera is switched off for Calore. Tap Open settings, then Permissions, then Camera, and choose Allow. Then come back with the Back button.</string>
     <string name="open_settings">Open settings</string>
+    <string name="notify_settings_title">Notifications are off</string>
+    <string name="notify_settings_text">Android does not let Calore show notifications. Tap Open settings and switch on \"Allow notifications\". Then come back with the Back button.</string>
 
     <!-- Quick add -->
     <string name="quick_add_title">Quick add</string>
