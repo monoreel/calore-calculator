@@ -14,7 +14,6 @@ import com.calore.tracker.domain.cycle.Flow
 import com.calore.tracker.domain.cycle.Symptom
 import com.calore.tracker.domain.newId
 import com.calore.tracker.domain.parseIsoDate
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.LocalDate
@@ -31,10 +30,13 @@ class CycleRepository(private val cycleDao: CycleDao, private val prefs: CyclePr
 
     suspend fun periodsNow(): List<CyclePeriod> = cycleDao.periods().mapNotNull { it.toDomain() }
 
+    /** Saves the settings, except the app lock: that is [setAppLock]. */
     suspend fun saveSettings(settings: CycleSettings) = prefs.save(settings)
 
+    suspend fun setAppLock(lock: com.calore.tracker.domain.cycle.AppLock) = prefs.setAppLock(lock)
+
     suspend fun setEnabled(on: Boolean) {
-        prefs.save(prefs.settings.first().copy(enabled = on))
+        prefs.setEnabled(on)
         prefs.setAsked()
     }
 

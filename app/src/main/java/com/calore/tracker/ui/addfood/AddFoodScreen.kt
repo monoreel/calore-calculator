@@ -139,12 +139,12 @@ fun AddFoodScreen(
                 .padding(padding),
         ) {
             OutlinedTextField(
-                value = state.query,
+                value = viewModel.queryText,
                 onValueChange = viewModel::onQueryChange,
                 placeholder = { Text(stringResource(R.string.search_hint)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
-                    if (state.query.isNotEmpty()) {
+                    if (viewModel.queryText.isNotEmpty()) {
                         IconButton(onClick = { viewModel.onQueryChange("") }) {
                             Icon(Icons.Filled.Clear, stringResource(R.string.clear_search))
                         }

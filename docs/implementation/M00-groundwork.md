@@ -41,6 +41,9 @@ UPDATE foods SET updatedAt = lastUsedAt;
 - [x] `data/db/Converters.kt`: JSON list and map converters (kotlinx.serialization) for enums and strings.
 - [x] `domain/Money.kt`: `Money(halers: Long, currency: String = "CZK")` with `plus`, `times(Double)` (rounded half up) and formatting with the locale (`139,90 Kč` in Czech).
 - [x] A small helper for soft-delete queries (`deletedAt IS NULL`) and `updatedAt` stamping via the injected `Clock`. Built as `data/db/Stamps.kt`: `SoftDelete.NOT_DELETED` for queries, and `Stamper` with the `Stamped` interface for `createdAt`, `updatedAt` and `deletedAt`.
+- [x] *Typing in forms (14 December 2026, after the owner's phone test: "the whole screen shakes up and down when I type"):*
+  - The error line under a number field (`NumberField`) no longer comes and goes with every key ("1" is no height, "180" is). `domain/input/FieldErrors.kt` holds a new error back while the user types in that field; it shows when they stop for 1.2 seconds or leave the field, and an error already on the screen stays until the value is right. Tests: `FieldErrorsTest`, `NumberFieldErrorTest`.
+  - Form screens that pad for the keyboard (`imePadding`) first take off the system-bar space their `Scaffold` already added (`consumeWindowInsets(padding)`). Before, an empty strip as high as the phone's button bar stood between the form and the keyboard.
 
 **Done when:** unit tests cover the converters (round trip, unknown enum value ignored), `Money` arithmetic and formatting in `cs-CZ` and `en`.
 

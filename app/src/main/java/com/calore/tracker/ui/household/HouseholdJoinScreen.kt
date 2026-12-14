@@ -40,6 +40,7 @@ import com.calore.tracker.data.household.HouseholdRepository
 import com.calore.tracker.data.household.HouseholdState
 import com.calore.tracker.data.household.HouseholdSync
 import com.calore.tracker.domain.household.HouseholdInvite
+import com.calore.tracker.notifications.rememberNotificationPermission
 import com.calore.tracker.ui.AppViewModelProvider
 import com.calore.tracker.ui.scanner.CameraPermissionCard
 import com.calore.tracker.ui.scanner.CameraPreview
@@ -117,6 +118,15 @@ fun HouseholdJoinScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val camera = rememberCameraAccess()
     LaunchedEffect(viewModel) { viewModel.joined.collect { onJoined() } }
+    // "Share my targets" while the notification question is open. Requests, answers and "this phone is
+    // confirmed" come as notifications (M1.6, M11.7), so joining asks first; saying no still joins.
+    var joining by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val askNotifications = rememberNotificationPermission(R.string.household_notify_permission_text) { _ ->
+        val found = state as? JoinState.Found
+        val shares = joining
+        joining = null
+        if (found != null && shares != null) viewModel.join(found.invite, shares)
+    }
 
     Scaffold(
         topBar = {
@@ -146,7 +156,16 @@ fun HouseholdJoinScreen(
     when (val current = state) {
         JoinState.NotACode -> Message(stringResource(R.string.household_not_a_code), onDismiss = viewModel::scanAgain)
         JoinState.OtherHousehold -> Message(stringResource(R.string.household_other_household), onDismiss = viewModel::scanAgain)
-        is JoinState.Found -> JoinDialog(current, onJoin = { shares -> viewModel.join(current.invite, shares) }, onDismiss = viewModel::scanAgain)
+        is JoinState.Found -> if (joining == null) {
+            JoinDialog(
+                current,
+                onJoin = { shares ->
+                    joining = shares
+                    askNotifications()
+                },
+                onDismiss = viewModel::scanAgain,
+            )
+        }
         JoinState.Scanning -> Unit
     }
 }

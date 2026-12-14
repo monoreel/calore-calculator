@@ -33,6 +33,10 @@ class CyclePrefs(private val dataStore: DataStore<Preferences>) {
     /** Whether the setup card (M7.1) was shown. */
     val asked: Flow<Boolean> = dataStore.data.map { it[ASKED] ?: false }
 
+    /**
+     * Saves everything but the app lock. The lock has its own setter ([setAppLock]), so a save of
+     * another setting made from an older copy of the settings can never switch the lock off.
+     */
     suspend fun save(settings: CycleSettings) {
         dataStore.edit { prefs ->
             prefs[ENABLED] = settings.enabled
@@ -42,9 +46,17 @@ class CyclePrefs(private val dataStore: DataStore<Preferences>) {
             prefs[MENOPAUSE] = settings.menopause.name
             prefs[CYCLE_LENGTH] = settings.defaultCycleLength.coerceIn(CycleSettings.CYCLE_LENGTHS)
             prefs[PERIOD_LENGTH] = settings.defaultPeriodLength.coerceIn(CycleSettings.PERIOD_LENGTHS)
-            prefs[APP_LOCK] = settings.appLock.name
             prefs[OWN_LENGTHS] = settings.ownLengths
         }
+    }
+
+    /** M7.6: the app lock, changed only here (the screen asks for the fingerprint or PIN first). */
+    suspend fun setAppLock(lock: AppLock) {
+        dataStore.edit { it[APP_LOCK] = lock.name }
+    }
+
+    suspend fun setEnabled(on: Boolean) {
+        dataStore.edit { it[ENABLED] = on }
     }
 
     suspend fun setAsked() {
