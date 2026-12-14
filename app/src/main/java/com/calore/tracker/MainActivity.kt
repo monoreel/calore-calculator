@@ -12,6 +12,7 @@ import androidx.fragment.app.FragmentActivity
 import com.calore.tracker.domain.cycle.AppLock
 import com.calore.tracker.ui.cycle.LocalAppLock
 import com.calore.tracker.ui.cycle.LockedContent
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,13 +33,15 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) openRoute.value = intent.getStringExtra(Notifications.EXTRA_OPEN)
         val container = (application as CaloreApp).container
+        // M7.6: an app opened anew is locked, whatever happened to the screen it had before.
+        if (savedInstanceState == null) container.appLock.lock()
         val hideNumbersFlow = container.appPrefs.settings.map { it.hideNumbers }
         val lockAppFlow = container.cycleRepository.settings.map { it.enabled && it.appLock == AppLock.APP }
         setContent {
             val hideNumbers by hideNumbersFlow.collectAsStateWithLifecycle(initialValue = false)
             // Unknown until read: show nothing rather than a moment of locked content.
             val lockApp by lockAppFlow.collectAsStateWithLifecycle(initialValue = null)
-            val unlocked by container.appLock.unlocked.collectAsStateWithLifecycle()
+            val unlocked by container.appLock.unlocked.collectAsState()
             CaloreTheme {
                 CompositionLocalProvider(LocalHideNumbers provides hideNumbers, LocalAppLock provides container.appLock) {
                     when (lockApp) {

@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,7 +83,7 @@ fun CycleScreen(
     viewModel: CycleViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val unlocked by lockState.unlocked.collectAsStateWithLifecycle()
+    val unlocked by lockState.unlocked.collectAsState()
     var adjusting by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
