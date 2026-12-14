@@ -38,6 +38,7 @@
 - [x] Result order: **Basic foods**, then **Your foods**, then **Open Food Facts**.
 - [x] Open Food Facts requests prefer products sold in the Czech Republic: languages `cs,en` (already from the locale), plus a country filter if the search API supports it. Check the current API and note what works in `DATA_SOURCES.md`.
 - [x] The parser also reads `quantity` / `product_quantity` (pack size), `stores_tags`, `categories_tags` (mapped to `ShopSection`, best effort) and `allergens_tags` (mapped to `Allergen`). Add fixtures and tests like the existing ones.
+- [x] The search field keeps every typed letter. *As built (14 December 2026):* it keeps its own text (`AddFoodViewModel.queryText`). Before, the field was fed from the screen state, which waits for the database, and letters typed meanwhile were lost.
 
 ### M2.4 Barcode scanner
 

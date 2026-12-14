@@ -1,5 +1,8 @@
 package com.calore.tracker.ui.addfood
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -75,6 +78,13 @@ class AddFoodViewModel(
     val meal: MealType = savedStateHandle.mealArg()
 
     private val query = MutableStateFlow("")
+
+    /**
+     * The text in the search field. The field reads it straight from here, not from [uiState]:
+     * that one waits for the database, and a field fed from it loses letters typed meanwhile.
+     */
+    var queryText by mutableStateOf("")
+        private set
     private val online = MutableStateFlow<OnlineSearchState>(OnlineSearchState.Idle)
     private val isSaving = MutableStateFlow(false)
     private var onlineJob: Job? = null
@@ -134,7 +144,8 @@ class AddFoodViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AddFoodUiState())
 
     fun onQueryChange(text: String) {
-        query.value = text.take(MAX_QUERY_LENGTH)
+        queryText = text.take(MAX_QUERY_LENGTH)
+        query.value = queryText
         scheduleOnlineSearch(ONLINE_DEBOUNCE_MS)
     }
 

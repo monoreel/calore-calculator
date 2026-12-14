@@ -21,8 +21,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -34,15 +41,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.calore.tracker.R
 import com.calore.tracker.domain.Nutrients
+import com.calore.tracker.domain.input.FieldErrors
 import com.calore.tracker.ui.UNKNOWN_VALUE
 import com.calore.tracker.ui.formatGrams
 import com.calore.tracker.ui.formatKcal
 import com.calore.tracker.ui.progressFraction
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/** A single-line text field for numbers, with the error message shown under it. */
+/**
+ * A single-line text field for numbers, with the error message shown under it. The message takes
+ * a line of its own, so it follows [FieldErrors]: it does not come and go with every key.
+ */
 @Composable
 fun NumberField(
     value: String,
@@ -55,14 +67,15 @@ fun NumberField(
     imeAction: ImeAction = ImeAction.Next,
     onDone: () -> Unit = {},
 ) {
+    val shownError = calmError(value, errorText)
     OutlinedTextField(
         value = value,
         onValueChange = { onValueChange(it.take(MAX_NUMBER_LENGTH)) },
         label = { Text(label) },
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(shownError.modifier),
         singleLine = true,
-        isError = errorText != null,
-        supportingText = errorText?.let { { Text(it) } },
+        isError = shownError.text != null,
+        supportingText = shownError.text?.let { { Text(it) } },
         suffix = suffix?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(
             keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
@@ -70,6 +83,31 @@ fun NumberField(
         ),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
     )
+}
+
+/** The error to show now ([text], or null), and the [modifier] the field needs so the rule knows about focus. */
+class CalmError(val text: String?, val modifier: Modifier)
+
+/**
+ * Holds a text field's error back while the user types in it, so the line under the field does
+ * not push the screen down and up with every key (see [FieldErrors]). [value] is the field's text.
+ */
+@Composable
+fun calmError(value: String, errorText: String?): CalmError {
+    var focused by remember { mutableStateOf(false) }
+    // The text as it was when the user last stopped typing. "Typing" is known in the same pass that
+    // gets a new text, so a new error is never drawn first and taken away after.
+    var settled by remember { mutableStateOf(value) }
+    var shownBefore by remember { mutableStateOf(false) }
+    LaunchedEffect(value) {
+        delay(FieldErrors.PAUSE_MS)
+        settled = value
+    }
+    val typing = focused && value != settled
+    val visible = FieldErrors.visible(errorText != null, focused, typing, shownBefore)
+    SideEffect { shownBefore = visible }
+    val modifier = remember { Modifier.onFocusChanged { focused = it.isFocused } }
+    return CalmError(errorText.takeIf { visible }, modifier)
 }
 
 private const val MAX_NUMBER_LENGTH = 9
